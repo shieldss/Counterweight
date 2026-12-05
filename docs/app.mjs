@@ -47,11 +47,18 @@ const positionOptions=id=>positionGroups.map(([group,label])=>`<optgroup label="
 const positionPlan=(p)=>`<div class="layout plan-grid space"><article class="card plan-card"><span class="eyebrow">First objective</span><h3>${html(p.objective)}</h3></article><article class="card plan-card def"><span class="eyebrow">Watch for</span><h3>${html(p.risk)}</h3></article></div>`;
 function notice(msg){const n=$('#notice');n.textContent=msg;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,4200);}
 function persist(patch){try{writeSetup(localStorage,patch);return true;}catch{notice('Could not save to this device. Check browser storage and try again.');return false;}}
-function goto(view,focus=true){if(!views.includes(view))return;state.view=view;if(view==='journal')refreshRounds();render();if(focus)content.querySelector('h2')?.focus({preventScroll:true});}
+function goto(view,focus=true){
+ if(!views.includes(view))return;
+ if(view==='matchup'&&state.view!=='matchup'&&matchupApplied)matchupEditing=false;
+ state.view=view;
+ if(view==='journal')refreshRounds();
+ render();
+ if(focus)(view==='matchup'&&!matchupEditing?$('#timeline-heading'):content.querySelector('h2'))?.focus({preventScroll:true});
+}
 function buildOptions(id){return '<option value="">Choose a build…</option><option value="unsure"'+selected(id==='unsure')+'>Not sure yet</option>'+builds.map(([key,label])=>`<option value="${key}"${selected(key===id)}>${html(label)}</option>`).join('');}
 function options(obj,current){return Object.entries(obj).map(([id,v])=>`<option value="${id}"${selected(id===current)}>${html(Array.isArray(v)?v[0]:v)}</option>`).join('');}
 function field(label,name,items,hint=''){return `<label class="input">${label}<select data-pick="${name}">${items}</select>${hint?'<span>'+hint+'</span>':''}</label>`;}
-let matchupEditing=true, matchupApplied=false, matchupDraft=null;
+let matchupApplied=state.matchupConfigured===true, matchupEditing=!matchupApplied, matchupDraft=null;
 function matchupInputs(){
  return {
   my:ids.includes(state.my)?state.my:'unsure',
@@ -377,7 +384,7 @@ document.addEventListener('click',e=>{
  }
  if(b.id==='matchup-toggle'){
   if(matchupEditing)closeMatchupEditor();
-  else{matchupEditing=true;matchupDraft=matchupInputs();render();$('#matchup-toggle')?.focus();}
+  else{matchupEditing=true;matchupDraft??=matchupInputs();render();$('#matchup-toggle')?.focus();}
   return;
  }
  if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup')flowStart=state.position;else if(state.view==='positions')flowStart=positionNode;}if(b.dataset.view==='positions'&&state.view!=='positions'){positionNode=state.position;positionTrail=[];}goto(b.dataset.view);return;}
@@ -536,7 +543,7 @@ content.addEventListener('change',async e=>{
     if(imported.length)notice('Rounds imported, but the saved setup could not be restored.');
     return;
    }
-   Object.assign(state,next);paletteSource='';paintAppearance();draft=null;restart=null;matchupEditing=true;matchupApplied=false;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
+   Object.assign(state,next);paletteSource='';paintAppearance();draft=null;restart=null;matchupApplied=state.matchupConfigured===true;matchupEditing=!matchupApplied;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
   }catch{notice('That file is not a valid Counterweight backup.');}finally{t.value='';}
  }
 });
