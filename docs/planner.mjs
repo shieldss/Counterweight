@@ -1,3 +1,4 @@
+import {prioritizeCounters} from './build-counters.mjs';
 import {positionCatalog} from './position-catalog.mjs';
 import {submissionOptions} from './submissions.mjs';
 import {successChoices} from './success-transitions.mjs';
@@ -115,10 +116,10 @@ export function reactionOptions(id,intent,cues=[]){
  if(id==='bottom'&&cues.includes('post'))first=1;
  return [...rows.slice(first,first+1),...rows.filter(x=>x.index!==first)];
 }
-export function responseChoices(from,move,cues=[]){
+export function responseChoices(from,move,cues=[],opponent=null){
  const own=researchedCounters(from,move.label);
  const reference=!own.length?defenseReference(from,move.reference):'';
- const counters=reference?researchedCounters(from,reference):own;
+ const counters=prioritizeCounters(reference?researchedCounters(from,reference):own,opponent);
  const outcomes=reactionOptions(from,move.intent,cues).map(r=>({...r,id:`position:${r.index}`}));
  return {successes:successChoices(from,move.label),counters,outcomes,reference};
 }
