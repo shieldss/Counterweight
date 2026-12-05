@@ -36,3 +36,5 @@ The **Submissions** menu appears in the **Your moves** lane at positions with li
 Under **10th Planet positions**, choose Lockdown, Rubber Guard, or the Truck as a starting point, or reach them from the matching moves in the timeline. Rubber Guard includes named variants such as Mission Control, New York, Chill Dog, and Invisible Collar. The corresponding submission menus include Electric Chair, Gogoplata, Twister, and Banana Split. Always match the finish to the agreed ruleset.
 
 For a custom offense or defense favorite, use **Use defenses from** in **Settings → My A-game** to select a similar catalog move at the same position. The matchup and A-game flow use that move’s counter choices while retaining the custom name. This does not guess landings or submission results for a custom move.
+
+On launch, **Matchup** shows setup only. Save the matchup to collapse the setup and open the timeline. Expand **Edit matchup** to revise it; the timeline is hidden until you save or cancel. Optional notes and weights do not block setup. The pencil at the bottom left of a timeline exchange opens its position favorites.
