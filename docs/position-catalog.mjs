@@ -33,7 +33,7 @@ const row=(refs,ov,ot,dv,dt)=>({
 export const positionCatalog={
  standing:row('wrestle wrestleDef',
   'Inside tie|Collar tie|Russian tie (two-on-one)|Underhook clinch|Over-under clinch|Rear body lock',
-  'Single-leg entry|Double-leg entry|Ankle pick|Arm drag to rear body lock|Snap-down to front control|Go-behind',
+  'Single-leg takedown|Single-leg entry|Double-leg entry|Ankle pick|Arm drag to rear body lock|Snap-down to front control|Go-behind',
   'Inside head position|Stance and motion|Hand block to regain distance|Whizzer against a single leg|Hip-facing base against a body lock',
   'Sprawl to squared stance|Clear the collar tie and reset|Circle off a body lock|Recover stance after grip break|Turn in to face the opponent'),
  seated:row('open fundamentals retention',

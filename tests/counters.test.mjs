@@ -19,7 +19,7 @@ test('every catalog and starter choice has two attributed and usable responses',
    }
   }
  }
- assert.equal(covered,713);
+ assert.equal(covered,714);
  assert.ok(responsePairs.size>=100);
 });
 
