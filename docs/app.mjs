@@ -107,7 +107,8 @@ function rewindIcon(index,current=false){
  return `<button type="button" class="step-rewind" data-rewind-step="${index}" aria-label="${label}" title="${label}"${enabled?'':' disabled'}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7-5 5 5 5M5 12h9a4 4 0 0 1 4 4v2"/></svg></button>`;
 }
 // Decorative connectors leave the DOM's move, outcome, and next-position order intact.
-const usesFlowchart=()=>state.view==='matchup'||state.view==='positions';
+const usesFlowchart=()=>state.view==='matchup';
+const timelineStyle=()=>usesFlowchart()?' match-flow':state.view==='positions'?' position-flow':'';
 const flowArrow='<span class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h22m-7-6 7 6-7 6"/></svg></span>';
 function exchange(step,index){
  const reaction=savedResponse(step), finish=reaction.terminal, won=finish||step.responseId?.startsWith('success');
@@ -137,7 +138,7 @@ function timelineControls(full,count,rewinding,pending){
 function completedTimeline(recap,steps){
  const count=recap.exchanges.length;
  const video=submissionVideo(timelineFinish(steps)?.responseId,state.customSubmissions);
- return `<section class="card recap-panel${usesFlowchart()?' match-flow':''}" aria-labelledby="timeline-heading">
+ return `<section class="card recap-panel${timelineStyle()}" aria-labelledby="timeline-heading">
  <header class="recap-hero">
  <div class="section-head"><div><span class="eyebrow">COUNTERWEIGHT · REHEARSAL RECAP</span><h2 id="timeline-heading" tabindex="-1">Timeline complete</h2></div>${timelineReset(false)}</div>
  <div id="turn-heading" tabindex="-1" class="recap-title"><span class="recap-pill">✓ PLANNED FINISH</span><h3>${html(recap.finish)}</h3><p>${html(recap.finishPosition)}</p>${video?`<a class="recap-video" href="${html(video.url)}" target="_blank" rel="noopener noreferrer" aria-label="Watch ${html(recap.finish)} on ${video.platform}"><span aria-hidden="true">▶</span> Watch on ${video.platform}</a>`:''}</div>
@@ -187,7 +188,7 @@ function timeline(w=null){
   if(recap)return completedTimeline(recap,steps);
  }
  const options=visibleQuickMoves(current), submissions=finishesAt(current);
- return `<section class="card timeline-panel${usesFlowchart()?' match-flow':''}"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':state.view==='positions'?'Position flow':'Matchup timeline'}</h2></div>${timelineReset(!full.length&&!pending)}</div>
+ return `<section class="card timeline-panel${timelineStyle()}"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':state.view==='positions'?'Position flow':'Matchup timeline'}</h2></div>${timelineReset(!full.length&&!pending)}</div>
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
  <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
  ${timelineControls(full,steps.length,rewinding,pending)}
