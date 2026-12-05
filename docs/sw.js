@@ -1,7 +1,7 @@
-const CACHE='counterweight-shell-v1.2.1';
+const CACHE='counterweight-shell-v1.3.0';
 const scope=new URL(self.registration.scope);
 const root=new URL('./',scope);
-const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./storage.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
+const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./storage.mjs','./planner.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
 const assets=new Set(shell.map(file=>new URL(file,scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(shell.map(url=>new Request(new URL(url,scope),{cache:'reload'})));})));
 self.addEventListener('message',event=>{
