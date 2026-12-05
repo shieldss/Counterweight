@@ -63,3 +63,31 @@ test('share palette matches the matchup flowchart and keeps text readable',()=>{
   assert.ok(contrast(fill,ink)>=4.5&&contrast(fill,soft)>=4.5);
  }
 });
+
+test('header decorations clear the subtitle on short and dense posters',async()=>{
+ const {layoutRecap,paintRecapPoster}=await import('../docs/recap.mjs');
+ for(const count of [1,8,9,30]){
+  for(const finish of ['Kimura','A Very Long Custom Submission Name That Still Deserves To Fit On The Poster']){
+   const recap={start:'Half guard · Top',finish,finishPosition:'Side control · Top',
+    exchanges:Array.from({length:count},(_,i)=>({position:'Half guard · Top',move:'Move',
+     response:'Response',next:'Side control · Top',outcome:'Outcome',terminal:i===count-1}))};
+   const plan=layoutRecap(recap), strokes=[], labels=[];
+   let path=[];
+   const ctx=new Proxy({
+    measureText(s){return {width:Array.from(s).length*Number(this.font.match(/ (\d+)px/)[1])*.68};},
+    fillText(s,x,y){labels.push({s,x,y});},
+    createLinearGradient(){return {addColorStop(){}};},
+    beginPath(){path=[];},moveTo(x,y){path.push([x,y]);},lineTo(x,y){path.push([x,y]);},
+    stroke(){strokes.push(path.slice());},
+   },{get(target,key){return key in target?target[key]:()=>{};}});
+   const canvas={getContext:()=>ctx};
+   assert.equal(paintRecapPoster(recap,plan,canvas,null),true);
+   const subtitle=labels.find(({s})=>s==='from Half guard · Top');
+   assert.ok(subtitle);
+   const accents=strokes.filter(p=>p.length===2&&p[0][0]>=58&&p[0][0]<=126&&p[0][1]===plan.hero-23&&p[1][1]===plan.hero-38);
+   if(count===1&&finish==='Kimura')assert.equal(accents.length,5);
+   if(count>=9&&finish==='Kimura')assert.equal(accents.length,0);
+   assert.ok(accents.every(p=>Math.min(...p.map(pt=>pt[1]))-subtitle.y>=8));
+  }
+ }
+});

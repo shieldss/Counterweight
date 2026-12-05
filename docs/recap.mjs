@@ -173,6 +173,8 @@ export function paintRecapPoster(recap,plan,canvas,art,belt=null){
  const shade=ctx.createLinearGradient(0,hero*.62,0,hero);
  shade.addColorStop(0,base+'00');shade.addColorStop(1,base);
  rect(0,hero*.62,W,hero*.38,shade);
+ const heading=recapHeading(ctx,recap.finish,515,hero);
+ const subtitleY=heading.y+heading.gap*(heading.lines.length-1)+34;
  if(belt){
   // A woven rank-bar motif, not a claim about the athlete's rank.
   const x=846,y=34,w=178,h=36;
@@ -180,10 +182,12 @@ export function paintRecapPoster(recap,plan,canvas,art,belt=null){
   rounded({x,y,w,h},belt.strip,5);
   rounded({x:x+35,y,w:w-35,h},belt.tab,5);
   fit(belt.label.toUpperCase(),x+49,y+24,116,17,12,850,belt.stripeInk);
- }else for(let i=0;i<5;i++)pline([[58+i*17,hero-23],[68+i*17,hero-38]],i<3?mint:line,2);
+ }else if(subtitleY<=hero-46){
+  // Keep header decoration below the subtitle, even in dense layouts.
+  for(let i=0;i<5;i++)pline([[58+i*17,hero-23],[68+i*17,hero-38]],i<3?mint:line,2);
+ }
  rect(57,39,6,26,mint);
  text('COUNTERWEIGHT   /   NO-GI PLAYBOOK',78,59,20,800,mint);
- const heading=recapHeading(ctx,recap.finish,515,hero);
  ctx.save();ctx.translate(58,0);ctx.transform(1,0,-.085,1,0,0);
  text('Path to',21,119,hero>=365?57:49,950,mint);
  heading.lines.forEach((line,i)=>{
@@ -191,7 +195,6 @@ export function paintRecapPoster(recap,plan,canvas,art,belt=null){
   text(line,y*.085,y,heading.size,950,white,515);
  });
  ctx.restore();
- const subtitleY=heading.y+heading.gap*(heading.lines.length-1)+34;
  fit('from '+recap.start,58,subtitleY,belt?595:760,hero>=365?30:25,17,800,mint);
  pline([[56,hero+9],[252,hero+9],[269,hero-8],[1024,hero-8]],line,2);
  text('PLANNED PATH',56,hero+49,18,900,mint);
