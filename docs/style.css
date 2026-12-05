@@ -27,3 +27,8 @@
 .turn-button small{display:block;color:var(--muted);font-weight:600;font-size:.74rem}
 .current-turn h3+ p{margin-top:8px}
 @media(max-width:490px){.lanes{gap:6px}.move-bubble{padding:7px}.current-turn h3{font-size:.94rem}.turn-button{padding:6px;font-size:.86rem}.favorite-fields{grid-template-columns:1fr}}
+.height-fields{border:0;margin:0;padding:0;min-inline-size:0}
+.height-fields legend{font-size:.9rem;font-weight:750;padding:0;margin-bottom:5px}
+.height-fields .layout{gap:6px}
+.height-fields p{margin-top:5px}
+@media(max-width:490px){.height-fields{grid-column:1/-1}}
