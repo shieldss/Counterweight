@@ -67,3 +67,6 @@
  .editor-position{grid-template-columns:1fr}
  .editor-actions button{flex:1 1 100%}
 }
+.response-source{display:inline-block;margin-top:8px;overflow-wrap:anywhere;color:var(--blue)}
+.response-outcomes{margin-top:10px;border-top:1px solid var(--line)}
+.response-outcomes summary{font-size:.79rem;color:var(--muted);line-height:1.4}
