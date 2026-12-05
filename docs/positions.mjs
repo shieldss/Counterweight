@@ -1,6 +1,6 @@
 // Original positional sparring prompts. These are decision points, not a rules engine.
 export const positionGroups = [
- ['neutral','Neutral starts'], ['guard','Guards'], ['pin','Pins and control'], ['scramble','Scrambles and leg positions'],
+ ['neutral','Neutral starts'], ['guard','Guards'], ['pin','Pins and control'], ['scramble','Scrambles and leg positions'], ['planet','10th Planet positions'],
 ];
 const p=(id,group,title,perspective,objective,risk,drill,routes)=>({id,group,title,perspective,objective,risk,drill,routes});
 export const positions=[
@@ -75,6 +75,12 @@ export const positions=[
   ['You clear the entanglement and they retain guard','open-top'],['They sweep you into open guard','open-bottom'],['You both disengage and stand','standing']]),
  p('ashi-bottom','scramble','Leg entanglement / ashi','Managing from below','Use the exchange to recover guard or come on top without forcing a finish.','Pause if a joint is trapped or uncomfortable; agree on the setup with your coach.','Try a sweep-or-release round; stop and reset when either player clears the entanglement.',[
   ['You sweep into top open guard','open-top'],['They clear the legs and you retain a guard','open-bottom'],['You both disengage and stand','standing']]),
+ p('lockdown-bottom','planet','Lockdown','Bottom','Establish your half-guard connection before deciding whether to sweep or recover.','Switch to a reset if your partner clears the connection.','Agree on a positional start with your coach; score coming on top or recovering your guard.',[
+  ['You come up and they recover open guard','open-top'],['You come up past the legs and settle','side'],['You release and return to half guard','bottom']]),
+ p('rubber-bottom','planet','Rubber guard','Bottom','Choose a named control checkpoint or return to a familiar guard.','Do not force range if the connection is lost or your knee feels strained.','Use a coach-approved positional round. Score the named checkpoint or a controlled reset.',[
+  ['You return to closed guard','closed-bottom'],['The guard opens and you recover your legs inside','open-bottom'],['They clear both legs and settle','side-bottom']]),
+ p('truck-top','planet','The Truck','Controlling','Confirm control and decide whether to keep it or transition.','Release immediately on a tap; follow your gym or event rules.','Use coach-supervised positional rounds with back control or a clean reset as the goal.',[
+  ['You secure back control','back-top'],['You transition and settle side control','side'],['They turn in and recover open guard','open-top']]),
 ];
 const byId=new Map(positions.map(position=>[position.id,position]));
 export const positionFor=id=>byId.get(id);

@@ -1,7 +1,7 @@
-const CACHE='counterweight-shell-v1.6.3';
+const CACHE='counterweight-shell-v1.7.0';
 const scope=new URL(self.registration.scope);
 const root=new URL('./',scope);
-const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./storage.mjs','./planner.mjs','./position-catalog.mjs','./height.mjs','./counters.mjs','./success-transitions.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
+const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./storage.mjs','./planner.mjs','./position-catalog.mjs','./height.mjs','./counters.mjs','./success-transitions.mjs','./submissions.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
 const assets=new Set(shell.map(file=>new URL(file,scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(shell.map(url=>new Request(new URL(url,scope),{cache:'reload'})));})));
 self.addEventListener('message',event=>{

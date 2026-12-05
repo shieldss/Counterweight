@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {positionCatalog} from '../docs/position-catalog.mjs';
+import {positionCatalog,catalogChoiceCount} from '../docs/position-catalog.mjs';
 import {positionFor} from '../docs/positions.mjs';
 import {positionMoves,responseChoices,sanitizeExchanges,currentPosition,savedResponse} from '../docs/planner.mjs';
 import {researchedCounters} from '../docs/counters.mjs';
@@ -19,7 +19,7 @@ test('every catalog and starter choice has two attributed and usable responses',
    }
   }
  }
- assert.equal(covered,714);
+ assert.equal(covered,catalogChoiceCount+2*Object.keys(positionCatalog).length);
  assert.ok(responsePairs.size>=100);
 });
 

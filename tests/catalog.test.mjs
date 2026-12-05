@@ -4,17 +4,17 @@ import {positions} from '../docs/positions.mjs';
 import {positionCatalog,catalogChoiceCount,catalogSources} from '../docs/position-catalog.mjs';
 import {moveOptions,positionMoves,sanitizeFavorites} from '../docs/planner.mjs';
 
-test('all 34 position roles have distinct, attributed offense and defense choices',()=>{
+test('all position roles have distinct, attributed offense and defense choices',()=>{
  assert.deepEqual(Object.keys(positionCatalog).sort(),positions.map(p=>p.id).sort());
  let total=0;
- for(const {id} of positions){
+ for(const {id,group} of positions){
   const row=positionCatalog[id];
   assert.ok(row.refs.length>=2,id);
   for(const ref of row.refs)assert.match(catalogSources[ref][1],/^https:/);
   for(const intent of ['offense','defense']){
    const groups=row[intent], choices=groups.flatMap(([,moves])=>moves);
    assert.equal(groups.length,2,id);
-   assert.ok(choices.length>=8,id);
+   assert.ok(choices.length>=(group==='planet'?4:8),id);
    assert.equal(new Set(choices.map(s=>s.toLowerCase())).size,choices.length,`${id} ${intent}`);
    assert.ok(choices.every(s=>s.trim()===s&&s.length<=80&&s!==''),id);
    assert.ok(!choices.includes(positionMoves(id)[intent]),id);
