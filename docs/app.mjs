@@ -1,4 +1,4 @@
-import {moveName,builtInMoves,sanitizeMoveLibrary,movesForPosition,presentMove,sanitizeFollowUps,MAX_FOLLOW_UPS,followUpOptions} from './move-library.mjs';
+import {moveName,builtInMoves,sanitizeMoveLibrary,movesForPosition,presentMove,sanitizeFollowUps,MAX_FOLLOW_UPS,followUpOptions,setBuiltInVisibility} from './move-library.mjs';
 import {normalizeMove} from './counters.mjs';
 import {correctMoveIntent} from './russian-tie.mjs';
 import {parseSubmissionVideo,submissionVideo} from './submission-videos.mjs';
@@ -512,7 +512,7 @@ function moveManager(){
  const builtinEdit=!!edit&&!edit.custom;
  const row=m=>`<li><div><strong>${html(m.label)}</strong><span class="muted small">${m.intent==='offense'?'Offense':'Defense'}${m.hidden?' · Hidden':m.renamed?' · Renamed':''}${m.followUps?.length?' · '+m.followUps.length+' follow-up'+(m.followUps.length===1?'':'s'):''}</span></div><div class="submission-actions">
  ${!m.hidden?`<button type="button" class="soft" data-move-command="edit" data-move-key="${html(m.key)}" aria-label="Edit ${html(m.label)}">Edit</button><button type="button" class="subtle" data-move-command="${m.custom?'delete':'hide'}" data-move-key="${html(m.key)}" aria-label="${m.custom?'Delete':'Hide'} ${html(m.label)}">${m.custom?'Delete':'Hide'}</button>`:''}
- ${m.modified?`<button type="button" class="subtle" data-move-command="restore" data-move-key="${html(m.key)}" aria-label="Restore ${html(m.label)}">Restore</button>`:''}</div></li>`;
+ ${m.modified?`<button type="button" class="subtle" data-move-command="${m.hidden?'restore':'reset'}" data-move-key="${html(m.key)}" aria-label="${m.hidden?'Restore':'Reset'} ${html(m.label)}${m.hidden?'':' to default'}">${m.hidden?'Restore':'Reset to default'}</button>`:''}</div></li>`;
  return `<section class="card move-manager" aria-labelledby="moves-heading">
  <div class="section-head"><div><span class="eyebrow">POSITION LIBRARY</span><h2 id="moves-heading" tabindex="-1">Moves</h2></div><button type="button" class="primary" data-move-command="new">Add move</button></div>
  <p class="muted">Add or edit a move for a position. You can hide built-in moves and restore them later. Saved timelines keep the original steps.</p>
@@ -556,11 +556,17 @@ function handleMoveCommand(command,key){
    if(!window.confirm('Delete "'+entry.label+'"? It will stay in any saved timelines.'))return;
    library.custom=library.custom.filter(x=>x.id!==entry.id);updateMoveFavorite(favorites,entry,'');
    applyMoveLibrary(library,favorites,'Custom move deleted. Saved timelines are unchanged.');
-  }else if((command==='hide'||command==='restore')&&!entry.custom){
+  }else if(!entry.custom&&(command==='hide'||command==='restore')){
+   if((command==='restore')!==!!entry.hidden)return;
+   const hidden=command==='hide';
+   if(hidden)updateMoveFavorite(favorites,entry,'');
+   applyMoveLibrary(setBuiltInVisibility(library,movePosition,key,hidden),favorites,
+    hidden?'Built-in move hidden. You can restore it here.':'Move restored with its saved follow-ups.');
+  }else if(command==='reset'&&!entry.custom&&!entry.hidden&&entry.modified){
+   if(!window.confirm('Reset "'+entry.label+'"? This clears its custom name and follow-ups. Saved timelines stay unchanged.'))return;
    library.overrides=library.overrides.filter(x=>x.position!==movePosition||x.key!==key);
-   if(command==='hide')library.overrides.push({position:movePosition,key,label:entry.label,hidden:true,followUps:entry.followUps});
-   updateMoveFavorite(favorites,entry,command==='hide'?'':entry.sourceLabel??entry.label);
-   applyMoveLibrary(library,favorites,command==='hide'?'Built-in move hidden. You can restore it here.':'Original move restored.');
+   updateMoveFavorite(favorites,entry,entry.sourceLabel??entry.label);
+   applyMoveLibrary(library,favorites,'Built-in move reset to default.');
   }
  }catch{notice('Could not update the move library.');}
 }

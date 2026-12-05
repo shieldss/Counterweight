@@ -92,6 +92,18 @@ export function sanitizeMoveLibrary(raw){
  return output;
 }
 
+// Visibility is not a reset. Keep the local name and follow-up choices.
+export function setBuiltInVisibility(library,position,key,hidden){
+ const original=builtInMoves(position).find(x=>x.key===key);
+ if(!original)return library;
+ const saved=library.overrides.find(x=>x.position===position&&x.key===key);
+ const overrides=library.overrides.filter(x=>x.position!==position||x.key!==key);
+ if(hidden||saved&&(saved.label!==original.label||saved.followUps?.length)){
+  overrides.push({...saved,position,key,label:saved?.label??original.label,hidden});
+ }
+ return {...library,overrides};
+}
+
 export function movesForPosition(position,library,includeHidden=false){
  const overrides=new Map(library.overrides.filter(x=>x.position===position).map(x=>[x.key,x]));
  const built=builtInMoves(position).flatMap(x=>{
