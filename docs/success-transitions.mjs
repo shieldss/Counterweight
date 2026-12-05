@@ -1,3 +1,4 @@
+import {legMove} from './leg-flows.mjs';
 import {isRussianTie} from './russian-tie.mjs';
 // Positional landings for sport practice. A recorded success is conditioned on
 // where the exchange actually settles; it is not a prediction or a scoring rule.
@@ -354,6 +355,8 @@ const samePosition=(from,key)=>specificSuccess[from]?.[key]??
 /** Return supported success branches. Unknown labels have no inferred landing. */
 export function successChoices(from,label){
  if(!positionFor(from))return [];
+ const leg=legMove(from,label);
+ if(leg)return [{id:'success:'+leg.success.to,...leg.success}];
  if(from==='standing'&&isRussianTie(label))return [{id:'success:russian-tie',to:'russian-tie',label:'You establish the Russian tie and retain the standing two-on-one.'}];
  const key=moveKey(label);
  const targets=table.get(from)?.get(key);

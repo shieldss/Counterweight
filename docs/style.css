@@ -328,3 +328,13 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .recap-dialog .recap-share button{flex:1 1 auto}
 .recap-dialog button:disabled{opacity:.5;cursor:default}
 #recap-status:not(:empty){margin-top:8px}
+
+.leg-dilemmas{margin:10px 0 14px;padding:12px;border:1px solid var(--accent-line);border-radius:12px;background:var(--accent-surface)}
+.leg-dilemmas h3{margin:3px 0 8px}
+.leg-cue-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:7px}
+.leg-cue small{margin-bottom:4px;color:var(--muted);line-height:1.35}
+.leg-cue strong{line-height:1.3}
+.leg-rules{margin-top:6px}
+.leg-previous{margin-bottom:8px}
+.leg-follow-up{margin-bottom:8px;border-color:var(--accent-line)}
+.leg-follow-up small{color:var(--lime)}

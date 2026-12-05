@@ -1,3 +1,4 @@
+import {legPlaybooks,legMoveByKey,legSources,legRules,legSafety,legFollowUp} from './leg-flows.mjs';
 import {suggestedRoutes} from './position-recommendations.mjs';
 import {makeRecap,layoutRecap,paintRecapPoster,loadRecapArtwork,slideBlob} from './recap.mjs';
 import {isRussianTie} from './russian-tie.mjs';
@@ -129,6 +130,25 @@ function completedTimeline(recap,steps){
  ${timelineControls(steps,count,null,false)}
  </div></section>`;
 }
+function legDilemmas(from){
+ const book=legPlaybooks[from];
+ if(!book)return '';
+ const full=positionFor(from)?.group==='legs';
+ const last=planSteps().at(-1),reaction=last&&savedResponse(last), follow=legFollowUp(from,last?.responseId);
+ return `<section class="leg-dilemmas" aria-label="${full?'Leg-lock decision points':'Leg-lock entry'}">
+ <span class="eyebrow">${full?'LEG LOCK PLAYBOOK':'OPTIONAL LEG-LOCK ENTRY'}</span>
+ <h3>${full?'Read the reaction':'Try a leg-entanglement route'}</h3>
+ ${full&&reaction&&last.responseId?.startsWith('counter:leg:')?`<p class="small leg-previous"><strong>Previous reaction:</strong> ${html(reaction.label)}</p>`:''}
+ ${follow?`<button type="button" class="turn-button leg-follow-up" data-leg-move="${follow.key}"><small>Try next after that reaction</small><strong>${html(follow.label)}</strong></button>`:''}
+ <div class="leg-cue-grid">${book.dilemma.map(([cue,key])=>{
+  const m=legMoveByKey(from,key);
+  return `<button type="button" class="turn-button leg-cue" data-leg-move="${key}"><small>${html(cue)}</small><strong>${html(m.label)}</strong>${isSavedAGameMove(from,m,state.aGame)?aGameBadge:''}</button>`;
+ }).join('')}</div>
+ <details class="leg-rules"><summary>Rules, safety and sources</summary><p class="small muted">${html(legSafety)}</p>
+ <p class="small muted">Knee reaping, heel hooks, and other leg locks vary by event, rank, age division and gi/no-gi. This playbook is not a legality checker. Use your event’s current rules before choosing a finish.</p>
+ <ul class="detail-list small">${[...book.refs.map(id=>legSources[id]),...legRules].map(([name,url])=>`<li><a href="${html(url)}" target="_blank" rel="noopener noreferrer">${html(name)}</a></li>`).join('')}</ul></details>
+ </section>`;
+}
 function timeline(w=null){
  const start=planStart(), steps=planSteps(), current=currentPosition(start,steps), full=fullPlanSteps(), rewinding=activeRestart();
  const pending=draft?.start===start&&draft.from===current?draft:null;
@@ -149,13 +169,13 @@ function timeline(w=null){
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
  <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta">${rewindIcon(steps.length-1,true)}<b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Go back a step or clear the timeline.</p>':
- `${state.view==='positions'&&!pending?positionSuggestions(current):''}<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
+ `${!pending?legDilemmas(current):''}${state.view==='positions'&&!pending&&!legPlaybooks[current]?positionSuggestions(current):''}<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
  <div class="move-library move-library-picker"><label class="move-library-trigger">
  <span aria-hidden="true">${pending?.key==='library'?html(pending.label):'Browse position moves'}</span>
  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg>
  <select data-library-move aria-label="Browse position moves"><option value="">Choose a position move…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label>
  ${pending?.key==='library'&&isSavedAGameMove(current,pending,state.aGame)?aGameBadge:''}</div>
- ${submissions.length?`<details class="move-library submission-library"${state.view==='positions'?' open':''}><summary>Submissions (${submissions.length})</summary><p class="muted small">Select a ruleset-appropriate finish to end this plan.</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${item.custom?'<small>Saved submission</small>':''}${html(item.label)}${item.aGame||isSavedAGameMove(current,{label:item.label,intent:'offense'},state.aGame)?aGameBadge:''}</button>`).join('')}</div></details>`:''}</div>
+ ${submissions.length?`<details class="move-library submission-library"${state.view==='positions'?' open':''}><summary>Submissions (${submissions.length})</summary><p class="muted small">${positionFor(current)?.group==='legs'?'Check your division and gym rules before selecting a leg-lock finish.':'Select a ruleset-appropriate finish to end this plan.'}</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${item.custom?'<small>Saved submission</small>':''}${html(item.label)}${item.aGame||isSavedAGameMove(current,{label:item.label,intent:'offense'},state.aGame)?aGameBadge:''}</button>`).join('')}</div></details>`:''}</div>
  <div class="move-bubble theirs outcomes-lane"><h3 id="reaction-heading" tabindex="-1">Opponent options</h3>${responses?
  `<p class="small muted">After <strong>${html(pending.label)}</strong></p>
  ${research?`<h4 class="counter-heading">Opponent counters</h4>${responses.reference?`<p class="small muted">Based on <strong>${html(responses.reference)}</strong></p>`:''}${priority?`<p class="small muted"><strong>${html(findBuild(state.them))}:</strong> ${html(priority.mechanic)}. Practice cue, not a prediction.</p>`:''}<div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
@@ -613,6 +633,11 @@ document.addEventListener('click',e=>{
  if(b.dataset.removeSubmission){
   try{const {items,aGame}=latestSubmissionData();if(saveSubmissionList(items.filter(x=>x.id!==b.dataset.removeSubmission),aGame))notice('Submission removed from your position list.');}
   catch{notice('Could not update your submission list.');}
+  return;
+ }
+ if(b.dataset.legMove&&!timelineFinish(planSteps())&&planSteps().length<MAX_EXCHANGES){
+  const start=planStart(),from=currentPosition(start,planSteps()),move=legMoveByKey(from,b.dataset.legMove);
+  if(move){draft={key:'leg:'+move.key,label:move.label,intent:move.intent,start,from};render();$('#reaction-heading')?.focus();}
   return;
  }
  if(b.dataset.planMove&&!timelineFinish(planSteps())&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=moveOptions(from,state.aGame).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}

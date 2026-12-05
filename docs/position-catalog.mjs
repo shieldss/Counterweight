@@ -1,6 +1,8 @@
+import {legPositions,legPlaybooks,legSources} from './leg-flows.mjs';
 // Original labels for sport practice; the references document vocabulary and
 // positional systems, not that one option is optimal against any opponent.
 export const catalogSources={
+ ...legSources,
  russian:['Penn Wrestling: Russian tie','https://pennathletics.com/story.aspx?file_date=1-23-2009&filename=5771ab94e4b0028e7235e81c_131492742414115936'],
  planet:['10th Planet Jiu Jitsu: technique index','https://www.10thplanetjj.com/techniques/'],
  planetArchive:['10th Planet Jiu Jitsu: technique archive','https://www.10thplanetjj.com/techniques-archive/'],
@@ -225,4 +227,14 @@ export const positionCatalog={
   'Stay balanced through the roll|Re-establish Truck control',
   'Release to top turtle|Reset to top open guard'),
 };
+for(const p of legPositions){
+ const {moves,refs}=legPlaybooks[p.id];
+ positionCatalog[p.id]=row(refs.join(' '),moves[2].label,moves[1].label,moves[4].label,moves[5].label);
+}
+for(const [id,book] of Object.entries(legPlaybooks)){
+ const entry=book.moves.find(m=>m.key==='entry');
+ if(!entry)continue;
+ positionCatalog[id].offense[1][1].push(entry.label);
+ for(const ref of book.refs)if(!positionCatalog[id].refs.includes(ref))positionCatalog[id].refs.push(ref);
+}
 export const catalogChoiceCount=Object.values(positionCatalog).reduce((total,p)=>total+['offense','defense'].flatMap(k=>p[k]).reduce((sum,[,labels])=>sum+labels.length,0),0);

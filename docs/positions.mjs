@@ -1,6 +1,7 @@
+import {legPositions} from './leg-flows.mjs';
 // Original positional sparring prompts. These are decision points, not a rules engine.
 export const positionGroups = [
- ['neutral','Neutral starts'], ['guard','Guards'], ['pin','Pins and control'], ['scramble','Scrambles and leg positions'], ['planet','10th Planet positions'],
+ ['neutral','Neutral starts'], ['guard','Guards'], ['pin','Pins and control'], ['scramble','Scrambles and leg positions'], ['planet','10th Planet positions'], ['legs','Leg locks & entanglements'],
 ];
 const p=(id,group,title,perspective,objective,risk,drill,routes)=>({id,group,title,perspective,objective,risk,drill,routes});
 export const positions=[
@@ -84,6 +85,7 @@ export const positions=[
  p('truck-top','planet','The Truck','Controlling','Confirm control and decide whether to keep it or transition.','Release immediately on a tap; follow your gym or event rules.','Use coach-supervised positional rounds with back control or a clean reset as the goal.',[
   ['You secure back control','back-top'],['You transition and settle side control','side'],['They turn in and recover open guard','open-top']]),
 ];
+positions.push(...legPositions);
 const byId=new Map(positions.map(position=>[position.id,position]));
 export const positionFor=id=>byId.get(id);
 export const positionLabel=id=>{const x=positionFor(id);return x?`${x.title} · ${x.perspective}`:'';};
