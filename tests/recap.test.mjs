@@ -15,12 +15,19 @@ test('only finished plans generate recaps, and the recap contains only the excha
  assert.doesNotMatch(JSON.stringify(recap),/private notes|174|weight/);
 });
 
-test('feed slides have a fixed 4:5 ratio and paginate without dropping or reordering rows',async()=>{
- const {paginateRows,RECAP_WIDTH,RECAP_HEIGHT}=await import('../docs/recap.mjs');
+test('single 4:5 layout fits every exchange up to the 30-step limit, in readable route order',async()=>{
+ const {layoutRecap,RECAP_WIDTH,RECAP_HEIGHT}=await import('../docs/recap.mjs');
  assert.equal(RECAP_WIDTH,1080);assert.equal(RECAP_HEIGHT,1350);
- const rows=Array.from({length:30},(_,index)=>({index,h:index%3===0?380:220}));
- const pages=paginateRows(rows);
- assert.ok(pages.length>1);
- assert.deepEqual(pages.flat().map(x=>x.index),rows.map(x=>x.index));
- for(const page of pages)assert.ok(page.reduce((a,b)=>a+b.h,0)+28*(page.length-1)<=828);
+ assert.equal(layoutRecap(null),null);
+ for(let n=1;n<=30;n++){
+  const exchanges=Array.from({length:n},(_,index)=>({move:'Move '+index,terminal:index===n-1}));
+  const {cells,columns}=layoutRecap({exchanges});
+  assert.deepEqual(cells.map(c=>c.move),exchanges.map(c=>c.move));
+  assert.equal(cells.at(-1).terminal,true);
+  for(const [i,c] of cells.entries()){
+   assert.ok(c.h>=62&&c.y+c.h<=1162.01&&c.x+c.w<=RECAP_WIDTH);
+   for(const a of cells.slice(0,i))assert.ok(a.y+a.h<=c.y||a.x+a.w<=c.x||c.x+c.w<=a.x);
+   if(i&&columns>1&&i%columns===0)assert.equal(c.x,cells[i-1].x);
+  }
+ }
 });

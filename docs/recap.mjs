@@ -19,150 +19,170 @@ export function makeRecap(start,steps,favorites){
  return {start:positionLabel(start),finish:finish.label,finishPosition:positionLabel(finish.from),exchanges};
 }
 
-function linesFor(ctx,input,max){
- const lines=[];
- let line='';
- for(const word of String(input).split(/\s+/)){
-  if(!word)continue;
-  const next=line?line+' '+word:word;
-  if(ctx.measureText(next).width<=max){line=next;continue;}
-  if(line){lines.push(line);line='';}
-  if(ctx.measureText(word).width<=max){line=word;continue;}
-  for(const letter of Array.from(word)){
-   if(line&&ctx.measureText(line+letter).width>max){lines.push(line);line='';}
-   line+=letter;
-  }
- }
- if(line)lines.push(line);
- return lines;
-}
-
 export const RECAP_WIDTH=1080, RECAP_HEIGHT=1350;
-const MARGIN=58, TRACK=91, CARD=133, CARD_WIDTH=889, GAP=28;
-const CONTENT_TOP=360, CONTENT_BOTTOM=1188;
+const W=RECAP_WIDTH,H=RECAP_HEIGHT;
+const pad=n=>String(n).padStart(2,'0');
 const family='system-ui, sans-serif';
-const selectFont=(ctx,weight,size)=>{ctx.font=`${weight} ${size}px ${family}`;};
-const wrapped=(ctx,s,max,weight,size)=>{selectFont(ctx,weight,size);return linesFor(ctx,s,max);};
+const font=(ctx,weight,size)=>{ctx.font=`${weight} ${size}px ${family}`;};
+const isCounter=row=>row.outcome==='Opponent counter';
 
-export function paginateRows(rows,available=CONTENT_BOTTOM-CONTENT_TOP){
- const pages=[];
- let page=[], used=0;
- for(const row of rows){
-  if(page.length&&used+GAP+row.h>available){pages.push(page);page=[];used=0;}
-  used+=(page.length?GAP:0)+row.h;
-  page.push(row);
- }
- if(page.length)pages.push(page);
- return pages;
-}
-export function layoutRecap(recap,measureCanvas){
- const ctx=measureCanvas.getContext('2d');
- if(!ctx||!recap?.exchanges.length)return [];
- const rows=recap.exchanges.map((row,index)=>{
-  const move=wrapped(ctx,row.move,392,800,32),reply=wrapped(ctx,row.response,382,650,28);
-  const next=row.next?wrapped(ctx,(row.same?'STAYS IN  ·  ':'NEXT  →  ')+row.next,803,700,24):[];
-  const laneHeight=Math.max(34*move.length+(row.aGame?26:0),32*reply.length);
-  return {...row,index,move,reply,next,laneHeight,h:128+laneHeight+(next.length?44+26*next.length:0)};
- });
- return paginateRows(rows);
+// A serpentine route keeps all 30 supported exchanges on ONE 4:5 poster.
+// The column count and detail density depend on length, never on device size.
+export function layoutRecap(recap){
+ const count=recap?.exchanges.length??0;
+ if(!count)return null;
+ const columns=count<=4?1:count<=14?2:3;
+ const bands=Math.ceil(count/columns);
+ const hero=count===1?555:count<=4?365:count<=8?320:258;
+ const top=hero+86,bottom=1162;
+ const gap=columns===3?17:columns===2?28:36;
+ const cellH=Math.min(count===1?477:columns===1?320:columns===2?232:153,(bottom-top-(bands-1)*gap)/bands);
+ const cellW=columns===1?(count===1?876:824):columns===2?456:304;
+ return {count,columns,hero,cells:recap.exchanges.map((row,i)=>{
+  const band=Math.floor(i/columns), reversed=band%2===1;
+  const col=reversed?columns-1-i%columns:i%columns;
+  const x=columns===1?(count===1?102:reversed?204:52):columns===2?62+col*500:54+col*334;
+  return {...row,x,y:top+band*(cellH+gap),w:cellW,h:cellH,index:i};
+ })};
 }
 
-// Feed-sized artwork. All slides share a fixed canvas and no content is cropped.
-export function paintRecapSlide(recap,pages,index,t,canvas){
- const rows=pages[index],ctx=canvas.getContext('2d');
- if(!rows||!ctx)return false;
- canvas.width=RECAP_WIDTH;canvas.height=RECAP_HEIGHT;
- ctx.textBaseline='alphabetic';
- function rect(x,y,w,h,r,color,stroke){
-  ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=color;ctx.fill();
-  if(stroke){ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke();}
+export function paintRecapPoster(recap,plan,canvas,art){
+ const ctx=canvas.getContext('2d');
+ if(!ctx||!plan)return false;
+ canvas.width=W;canvas.height=H;
+ const mint='#a5f5cd', white='#f4f5e9', dim='#adbed0', orange='#ffad75', blue='#9dc6ff';
+ const {cells,hero,columns,count}=plan;
+ const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+ function text(s,x,y,size,weight,color,max){
+  font(ctx,weight,size);ctx.fillStyle=color;
+  ctx.fillText(String(s),x,y,max??W);
  }
- function text(s,x,y,size,weight,color){selectFont(ctx,weight,size);ctx.fillStyle=color;ctx.fillText(s,x,y);}
- function print(lines,x,y,step,size,weight,color){lines.forEach((s,i)=>text(s,x,y+i*step,size,weight,color));}
- function line(x1,y1,x2,y2,color,width=2){
-  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+ function fit(s,x,y,width,size,min,weight,color){
+  s=String(s);font(ctx,weight,size);
+  const actual=Math.max(min,Math.floor(size*Math.min(1,width/Math.max(1,ctx.measureText(s).width))));
+  font(ctx,weight,actual);
+  if(ctx.measureText(s).width>width){
+   const chars=Array.from(s);
+   while(chars.length&&ctx.measureText(chars.join('')+'…').width>width)chars.pop();
+   s=chars.join('').trimEnd()+'…';
+  }
+  text(s,x,y,actual,weight,color);
  }
- function circle(x,y,r,fill,stroke){
-  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=fill;ctx.fill();
-  ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke();
+ function pline(points,color,width){
+  ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
  }
- ctx.fillStyle=t.base;ctx.fillRect(0,0,RECAP_WIDTH,RECAP_HEIGHT);
- const grad=ctx.createLinearGradient(MARGIN,0,RECAP_WIDTH-MARGIN,318);
- grad.addColorStop(0,t['accent-surface']);grad.addColorStop(1,t['secondary-surface']);
- rect(MARGIN,46,964,264,30,grad,t['accent-line']);
- ctx.save();ctx.beginPath();ctx.roundRect(MARGIN,46,964,264,30);ctx.clip();
- ctx.globalAlpha=.16;ctx.lineWidth=2;ctx.strokeStyle=t.lime;
- for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(1000,53,88+i*38,0,Math.PI*2);ctx.stroke();}
+ function arrow(points,color){
+  pline(points,'#0b1321',10);pline(points,color,3);
+  const [x,y]=points.at(-1),[a,b]=points.at(-2),theta=Math.atan2(y-b,x-a);
+  pline([[x-9*Math.cos(theta-.55),y-9*Math.sin(theta-.55)],[x,y],[x-9*Math.cos(theta+.55),y-9*Math.sin(theta+.55)]],color,3);
+ }
+ function cut(x,y,w,h,color,edge){
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w-16,y);ctx.lineTo(x+w,y+16);
+  ctx.lineTo(x+w,y+h);ctx.lineTo(x+13,y+h);ctx.lineTo(x,y+h-13);ctx.closePath();
+  ctx.fillStyle=color;ctx.fill();
+  if(edge){ctx.strokeStyle=edge;ctx.lineWidth=1.5;ctx.stroke();}
+ }
+ rect(0,0,W,H,'#091321');
+ const artW=hero>=365?865:786, artX=W-artW;
+ if(art?.naturalWidth){
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,hero);ctx.clip();
+  const scaledH=art.naturalHeight*artW/art.naturalWidth;
+  ctx.drawImage(art,artX,Math.max(-18,Math.min(0,(hero-scaledH)*.24)),artW,scaledH);
+  ctx.restore();
+ }
+ const fade=ctx.createLinearGradient(0,0,790,0);
+ fade.addColorStop(0,'#091321'); fade.addColorStop(.24,'#091321');fade.addColorStop(.6,'#091321c4');fade.addColorStop(1,'#09132100');
+ rect(0,0,W,hero,fade);
+ const shade=ctx.createLinearGradient(0,hero*.62,0,hero);
+ shade.addColorStop(0,'#09132100');shade.addColorStop(1,'#091321');
+ rect(0,hero*.62,W,hero*.38,shade);
+ for(let i=0;i<5;i++)pline([[58+i*17,hero-23],[68+i*17,hero-38]],i<3?mint:'#365666',2);
+ rect(57,39,6,26,mint);
+ text('COUNTERWEIGHT   /   NO-GI PLAYBOOK',78,59,20,800,mint);
+ const size=hero>=365?83:67;
+ ctx.save();ctx.translate(51,0);ctx.transform(1,0,-.10,1,0,0);
+ text('ROLL',12+size*.11,65+size,size,950,white);
+ text('REHEARSAL',12+size*.21,61+size*1.91,size,950,white);
  ctx.restore();
- rect(84,74,37,36,9,t['primary-fill']);
- text('C',94,100,22,900,t['on-primary']);
- text('COUNTERWEIGHT  /  REHEARSAL RECAP',137,100,21,850,t.lime);
- text('PLANNED FINISH',84,147,19,850,t.blue);
- let size=62,titleLines=wrapped(ctx,recap.finish,908,850,size);
- if(titleLines.length>1)for(const candidate of [49,42,35,29,24,20]){
-  size=candidate;titleLines=wrapped(ctx,recap.finish,908,850,size);
-  if(titleLines.length<=2)break;
- }
- const titleY=titleLines.length>1?197:211;
- print(titleLines,84,titleY,size+4,size,850,t.ink);
- const finishY=titleY+(titleLines.length-1)*(size+4)+37;
- text(recap.finishPosition,86,finishY,25,700,t.muted);
- const startTag=index===0?'START  ·  '+recap.start:'CONTINUED  ·  STEP '+String(rows[0].index+1).padStart(2,'0');
- text(startTag,MARGIN,343,20,850,t.muted);
- let y=CONTENT_TOP+12;
- const total=rows.reduce((a,b)=>a+b.h,0)+GAP*(rows.length-1);
- // A single exchange should still read like a complete story rather than a
- // tiny card near the top, while busy slides retain more breathing room.
- const extra=rows.length===1?Math.min(76,CONTENT_BOTTOM-y-total-26):0;
- const addedGap=rows.length>1?Math.min(36,Math.max(0,Math.floor((CONTENT_BOTTOM-y-total-34)/(rows.length-1)))):0;
- line(TRACK,y+38,TRACK,y+total+addedGap*(rows.length-1)+Math.max(0,extra)+28,t['accent-line'],4);
- rows.forEach((row,i)=>{
-  const final=row.terminal, h=row.h+Math.max(0,extra);
-  const edge=final?t['success-line']:t.line;
-  const panel=final?t['success-surface']:t.panel;
-  circle(TRACK,y+43,23,final?t['success-surface']:t['accent-surface'],final?t['success-line']:t['accent-line']);
-  text(String(row.index+1).padStart(2,'0'),TRACK-14,y+51,22,850,final?t['success-ink']:t.lime);
-  line(TRACK+24,y+43,CARD,y+43,t['accent-line']);
-  rect(CARD,y,CARD_WIDTH,h,23,panel,edge);
-  text(row.position,CARD+26,y+52,27,850,t.ink);
-  const laneY=y+99,x1=CARD+26,x2=CARD+454;
-  line(CARD+427,laneY-16,CARD+427,laneY+row.laneHeight+14,edge);
-  text('YOUR MOVE',x1,laneY-9,17,850,t.lime);
-  text(row.outcome.toUpperCase(),x2,laneY-9,17,850,final?t['success-ink']:t.blue);
-  print(row.move,x1,laneY+30,34,32,800,t.ink);
-  print(row.reply,x2,laneY+30,32,28,650,t.ink);
-  if(row.aGame)text('★  A-GAME',x1,laneY+26+row.move.length*34,17,850,t.lime);
-  if(row.next.length){
-   const stripH=29+row.next.length*26,stripY=y+h-stripH-15;
-   rect(CARD+20,stripY,CARD_WIDTH-40,stripH,10,t['secondary-surface']);
-   print(row.next,CARD+37,stripY+32,26,24,700,t.blue);
-  }else if(extra>0){
-   rect(CARD+20,y+h-68,CARD_WIDTH-40,48,10,t['success-surface'],t['success-line']);
-   text('✓  SUBMISSION FINISH',CARD+37,y+h-36,22,850,t['success-ink']);
-  }
-  y+=h;
-  if(i<rows.length-1){
-   line(TRACK-7,y+9,TRACK,y+17,t.lime);line(TRACK,y+17,TRACK+7,y+9,t.lime);
-   y+=GAP+addedGap;
+ if(hero>=365)text('THE PLANNED ROUTE, STEP BY STEP',60,118+size*1.91,18,800,dim);
+ pline([[56,hero+9],[252,hero+9],[269,hero-8],[1024,hero-8]],'#365666',2);
+ rect(56,hero+25,106,34,'#254c48');
+ text('START',72,hero+49,18,900,mint);
+ fit(recap.start,177,hero+50,620,26,17,800,white);
+ text(pad(count)+' '+(count===1?'EXCHANGE':'EXCHANGES'),846,hero+49,17,850,dim,178);
+ const last=cells.at(-1);
+ cells.slice(1).forEach((b,i)=>{
+  const a=cells[i],color=isCounter(a)?orange:mint;
+  const d=b.y-a.y;
+  if(d===0){
+   const right=b.x>a.x, ay=a.y+a.h/2;
+   arrow([[right?a.x+a.w:a.x,ay],[right?b.x:b.x+b.w,ay]],color);
+  }else{
+   const ax=columns===1?a.x+a.w*.64:a.x+a.w/2,bx=columns===1?b.x+b.w*.42:b.x+b.w/2;
+   const sy=a.y+a.h, mid=(sy+b.y)/2;
+   arrow([[ax,sy],[ax,mid],[bx,mid],[bx,b.y]].filter((p,i,all)=>!i||p[0]!==all[i-1][0]||p[1]!==all[i-1][1]),color);
   }
  });
- const last=rows.at(-1), tailColor=last.terminal?t['success-ink']:t.blue;
- circle(TRACK,y+28,7,tailColor,tailColor);
- text(last.terminal?'PLANNED FINISH REACHED':'CONTINUES ON THE NEXT SLIDE',CARD,y+37,19,850,tailColor);
- if(rows.length===1&&last.terminal&&y+318<1250){
-  const stampY=y+92, sealX=CARD+93, sealY=stampY+85;
-  rect(CARD,stampY,CARD_WIDTH,172,32,t['accent-surface'],t['accent-line']);
-  circle(sealX,sealY,51,t['success-surface'],t['success-line']);
-  line(sealX-18,sealY+1,sealX-6,sealY+14,t['success-ink'],5);
-  line(sealX-6,sealY+14,sealX+19,sealY-14,t['success-ink'],5);
-  text('END OF REHEARSAL',CARD+174,stampY+78,26,850,t.lime);
-  text('The sequence stops at the planned tap.',CARD+174,stampY+114,25,650,t.muted);
- }
- line(MARGIN,1256,RECAP_WIDTH-MARGIN,1256,t.line);
- text('NO-GI PLAYBOOK  ·  NOT A MATCH RESULT',MARGIN,1300,18,800,t.muted);
- text(`SLIDE ${String(index+1).padStart(2,'0')} / ${String(pages.length).padStart(2,'0')}`,868,1300,18,850,t.lime);
+ const endX=last.x+last.w/2;
+ arrow([[endX,last.y+last.h],[endX,1182]],mint);
+ cells.forEach(row=>{
+  const {x,y,w,h,index}=row;
+  const color=row.terminal?mint:isCounter(row)?orange:blue;
+  const fill=row.terminal?'#13382f':isCounter(row)?'#312623':index%2?'#142b3e':'#19283b';
+  const dense=columns===3, small=h<112;
+  cut(x,y,w,h,fill,row.terminal?'#55a88e':isCounter(row)?'#805744':'#345672');
+  const inset=dense?10:20,numW=dense?33:48,numH=small?21:30;
+  cut(x+inset,y+8,numW,numH,color);
+  text(pad(index+1),x+inset+(dense?6:10),y+(small?24:30),dense?15:19,900,'#091321');
+  const flag=row.aGame?(dense?'★':'★ A-GAME'):'';
+  const tagW=flag?(dense?19:95):0;
+  fit(row.position,x+inset+numW+10,y+(small?24:31),w-2*inset-numW-13-tagW,dense?16:23,12,750,dim);
+  if(flag)text(flag,x+w-inset-tagW,y+(small?24:30),dense?15:16,850,mint);
+  const reply=row.outcome==='Outcome'&&row.same?'Position unchanged':row.outcome==='Move successful'&&row.next?row.next:row.response;
+  const label=row.terminal?'SUBMISSION':isCounter(row)?'COUNTER':row.outcome==='Move successful'?'SUCCESS':row.same?'HOLDS':'OUTCOME';
+  if(columns===1&&h>=145){
+   const lane=(w-3*inset-26)/2;
+   const yLabel=y+(count===1?133:Math.min(79,h*.46));
+   const x2=x+w/2+15;
+   pline([[x+w/2,yLabel-19],[x+w/2,y+h-21]],'#4b6575',1.5);
+   text('YOUR MOVE',x+inset,yLabel,17,850,mint);
+   text(label,x2,yLabel,17,850,color);
+   fit(row.move,x+inset,yLabel+(count===1?80:36),lane,count===1?46:32,16,900,white);
+   fit(reply,x2,yLabel+(count===1?80:36),lane,count===1?40:28,16,700,white);
+   if(count===1){
+    pline([[x+inset,y+h-82],[x+w-inset,y+h-82]],'#4b6575',1.5);
+    text('END OF THE REHEARSAL ROUTE',x+inset,y+h-39,20,800,mint);
+   }
+  }else{
+   const moveY=y+(small?Math.min(52,h-24):Math.min(80,h*.59));
+   const replyY=y+h-(small?10:15);
+   fit(row.move,x+inset,moveY,w-2*inset,small?17:dense?20:30,dense?13:16,900,white);
+   const prefix=label+' ›';
+   text(prefix,x+inset,replyY,dense?11:15,900,color);
+   const offset=ctx.measureText(prefix).width+8;
+   fit(reply,x+inset+offset,replyY,w-2*inset-offset,small?13:dense?15:22,12,700,dim);
+  }
+ });
+ cut(56,1182,968,103,'#153b34','#55a88e');
+ const finishMark=last.aGame?'★ A-GAME FINISH':'✓ PLANNED FINISH';
+ text(finishMark,76,1213,18,900,mint);
+ fit(recap.finish,76,1260,624,46,19,950,white);
+ fit(recap.finishPosition,721,1259,282,20,14,800,mint);
+ text('TRAINING PLAN  /  NOT A MATCH RESULT',56,1322,17,850,dim);
+ text('COUNTERWEIGHT',858,1322,17,850,mint,166);
  return true;
 }
+
+export function loadRecapArtwork(){
+ return new Promise(resolve=>{
+  const art=new Image();
+  art.onload=()=>resolve(art);
+  art.onerror=()=>resolve(null);
+  art.src=new URL('./recap-art.webp',import.meta.url).href;
+ });
+}
+
 export function slideBlob(canvas){
  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image could not be exported')),'image/png'));
 }
