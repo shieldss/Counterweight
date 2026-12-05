@@ -291,3 +291,16 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .saved-submissions span{display:block}
 .submission-actions{display:flex;gap:6px;flex-wrap:wrap}
 .submission-actions button{min-height:44px}
+
+.recap-hero .recap-title h3{font-size:clamp(1.55rem,5vw,2.45rem)}
+.recap-preview{margin:0 auto 17px;width:min(100%,550px)}
+.recap-preview canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;border-radius:14px;border:1px solid var(--line);background:var(--base)}
+.recap-page-controls{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.recap-page-controls button{width:44px;height:44px;padding:0}
+.recap-page-controls button:disabled{opacity:.43;cursor:default}
+.recap-path-heading{margin:8px 0 10px}
+.recap-path{position:relative;padding-inline-start:11px}
+.recap-path::before{content:"";position:absolute;left:1px;inset-block:20px 18px;width:2px;border-radius:2px;background:linear-gradient(var(--accent-line),var(--success-line))}
+.recap-exchange{position:relative}
+.recap-exchange::before{content:"";position:absolute;left:-13px;top:21px;width:8px;height:8px;background:var(--lime);border-radius:50%}
+.recap-exchange.recap-final::before{background:var(--success-ink)}
