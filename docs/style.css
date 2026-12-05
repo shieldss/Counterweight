@@ -387,10 +387,10 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .match-flow :is(.mine.move-bubble,.recap-lanes>div:first-child) :is(.eyebrow,h3){color:var(--chart-you-soft)}
 .match-flow :is(.theirs.move-bubble,.recap-lanes>div:last-child) :is(.eyebrow,h3,.muted,.counter-heading,.response-source){color:var(--chart-theirs-soft)}
 .match-flow .won.move-bubble .eyebrow,.match-flow :is(.recap-success,.recap-final) .recap-lanes>div:last-child .eyebrow{color:var(--chart-win-soft)}
-.match-flow .current-lanes .turn-button,.match-flow .move-library-trigger{
+.match-flow :is(.current-lanes,.position-suggestions,.leg-dilemmas) .turn-button,.match-flow .move-library-trigger{
  background:#22496f;color:var(--chart-you-ink);border-color:#527ba3
 }
-.match-flow .current-lanes .turn-button small{color:var(--chart-you-soft)}
+.match-flow :is(.current-lanes,.position-suggestions,.leg-dilemmas) .turn-button small{color:var(--chart-you-soft)}
 .match-flow .current-lanes .turn-button[aria-pressed=true]{
  background:#d1e7ff;color:#142f4d;border-color:#d1e7ff;box-shadow:inset 3px 0 #276398
 }
