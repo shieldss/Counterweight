@@ -340,3 +340,81 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .leg-follow-up small{color:var(--lime)}
 
 .recap-video{display:inline-flex;align-items:center;gap:.5em;min-height:44px;margin-top:8px;padding:5px 12px;border:1px solid var(--accent-line);border-radius:12px;background:var(--raised);color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:.16em}
+
+/* Matchup uses an opaque, high-contrast diagram palette across all app themes. */
+.match-flow{
+ --chart-you:#17385b;--chart-you-ink:#f4f9ff;--chart-you-soft:#bfd8f1;
+ --chart-theirs:#4b3158;--chart-theirs-ink:#fff8ff;--chart-theirs-soft:#ebcfef;
+ --chart-win:#174c3d;--chart-win-ink:#effff6;--chart-win-soft:#baead3;
+ --chart-position:#263549;--chart-position-ink:#f7faff;
+ --chart-arrow:var(--muted);--chart-gutter:clamp(18px,5vw,32px);
+}
+.match-flow .timeline-track,.match-flow .recap-path{padding-inline-start:0}
+.match-flow .timeline-track::before,.match-flow .timeline-turn::before,
+.match-flow .recap-path::before,.match-flow .recap-exchange::before{display:none}
+.match-flow .timeline-turn,.match-flow .recap-exchange{
+ padding:0;background:none;border:0;box-shadow:none;border-radius:0;margin:0
+}
+.match-flow .recap-path{gap:0}
+.match-flow .turn-meta,.match-flow .recap-position{margin:0 0 12px;gap:7px}
+.match-flow .turn-meta>b,.match-flow .recap-position>span{
+ background:var(--chart-position);color:var(--chart-position-ink)
+}
+.match-flow .turn-meta>span,.match-flow .recap-position>strong{
+ min-width:0;overflow-wrap:anywhere;padding:6px 10px;border-radius:9px;
+ background:var(--chart-position);color:var(--chart-position-ink);line-height:1.32
+}
+.match-flow .turn-meta .eyebrow{color:var(--chart-position-ink)}
+.match-flow .timeline-players,.match-flow .exchange-lanes,.match-flow .current-lanes,.match-flow .recap-lanes{
+ display:grid;grid-template-columns:minmax(0,1fr) var(--chart-gutter) minmax(0,1fr);gap:0;align-items:stretch
+}
+.match-flow .timeline-players>div:last-child{grid-column:3}
+.match-flow .flow-arrow{
+ display:grid;place-items:center;color:var(--chart-arrow);align-self:center;
+ width:100%;padding-inline:1px;pointer-events:none
+}
+.match-flow .flow-arrow svg{display:block;width:100%;height:auto;max-height:20px}
+.match-flow .current-lanes .flow-arrow{align-self:start;margin-top:17px;opacity:.55}
+.match-flow .current-lanes.has-selection .flow-arrow{opacity:1}
+.match-flow .exchange-lanes>.move-bubble,.match-flow .current-lanes>.move-bubble,.match-flow .recap-lanes>div{
+ min-width:0;overflow-wrap:anywhere;padding:clamp(8px,2vw,14px);border:0;border-radius:12px;line-height:1.38
+}
+.match-flow .mine.move-bubble,.match-flow .recap-lanes>div:first-child{background:var(--chart-you);color:var(--chart-you-ink)}
+.match-flow .theirs.move-bubble,.match-flow .recap-lanes>div:last-child{background:var(--chart-theirs);color:var(--chart-theirs-ink)}
+.match-flow .won.move-bubble,.match-flow :is(.recap-success,.recap-final) .recap-lanes>div:last-child{
+ background:var(--chart-win);color:var(--chart-win-ink)
+}
+.match-flow :is(.mine.move-bubble,.recap-lanes>div:first-child) :is(.eyebrow,h3){color:var(--chart-you-soft)}
+.match-flow :is(.theirs.move-bubble,.recap-lanes>div:last-child) :is(.eyebrow,h3,.muted,.counter-heading,.response-source){color:var(--chart-theirs-soft)}
+.match-flow .won.move-bubble .eyebrow,.match-flow :is(.recap-success,.recap-final) .recap-lanes>div:last-child .eyebrow{color:var(--chart-win-soft)}
+.match-flow .current-lanes .turn-button,.match-flow .move-library-trigger{
+ background:#22496f;color:var(--chart-you-ink);border-color:#527ba3
+}
+.match-flow .current-lanes .turn-button small{color:var(--chart-you-soft)}
+.match-flow .current-lanes .turn-button[aria-pressed=true]{
+ background:#d1e7ff;color:#142f4d;border-color:#d1e7ff;box-shadow:inset 3px 0 #276398
+}
+.match-flow .current-lanes .turn-button[aria-pressed=true] small{color:#294762}
+.match-flow .outcomes-lane .turn-button{background:#603d6a;color:var(--chart-theirs-ink);border-color:#9a73a7}
+.match-flow .outcomes-lane .turn-button :is(small,.counter-priority-label){color:var(--chart-theirs-soft)}
+.match-flow .current-lanes .success-button{background:#24624d;color:var(--chart-win-ink);border-color:#7abb9e}
+.match-flow .current-lanes .success-button small,.match-flow .success-branch h4{color:var(--chart-win-soft)}
+.match-flow .success-branch{background:var(--chart-win);color:var(--chart-win-ink);border-color:#79b49a}
+.match-flow .move-library :is(summary,.muted){color:var(--chart-you-soft)}
+.match-flow .move-library-trigger svg{color:currentColor}
+.match-flow .response-outcomes summary{color:var(--chart-theirs-ink)}
+.match-flow .turn-to,.match-flow .recap-next{
+ position:relative;display:table;max-width:100%;margin:17px auto 25px;padding:5px 9px;
+ background:var(--chart-position);color:var(--chart-position-ink);text-align:center;overflow-wrap:anywhere
+}
+.match-flow :is(.turn-to,.recap-next) :is(span,strong){color:inherit}
+.match-flow :is(.turn-to,.recap-next)::before,.match-flow :is(.turn-to,.recap-next)::after{
+ content:"";position:absolute;left:50%;transform:translateX(-50%);pointer-events:none
+}
+.match-flow :is(.turn-to,.recap-next)::before{bottom:100%;height:17px;border-left:2px solid var(--chart-arrow)}
+.match-flow :is(.turn-to,.recap-next)::after{top:100%;width:9px;height:20px;background:var(--chart-arrow);clip-path:polygon(39% 0,61% 0,61% 70%,100% 70%,50% 100%,0 70%,39% 70%)}
+.match-flow .current-turn .favorites-icon{margin-top:9px}
+@media(forced-colors:active){
+ .match-flow :is(.move-bubble,.recap-lanes>div,.turn-to,.recap-next,.turn-meta>span,.recap-position>strong){outline:1px solid CanvasText}
+ .match-flow :is(.turn-to,.recap-next)::after{background:CanvasText;forced-color-adjust:none}
+}
