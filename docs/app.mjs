@@ -2,7 +2,7 @@ import {suggestedRoutes} from './position-recommendations.mjs';
 import {makeRecap,layoutRecap,paintRecapSlide,slideBlob} from './recap.mjs';
 import {isRussianTie} from './russian-tie.mjs';
 import {themeStyles,themeModes,suggestions,sanitizeAppearance,appearanceTokens} from './appearance.mjs';
-import {cleanSubmissionName,sanitizeCustomSubmissions,submissionOptions} from './submissions.mjs';
+import {cleanSubmissionName,sanitizeCustomSubmissions,sanitizeSubmissionAGame,submissionOptions} from './submissions.mjs';
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
 import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,defenseReferences,defenseReference,isSavedAGameMove,savedResponse,currentPosition,sanitizeTimelines,timelineFinish} from './planner.mjs';
@@ -10,7 +10,7 @@ import {LEGACY_KEY,SETUP_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,append
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
-const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,customSubmissions:[],appearance:null,view:'matchup',entries:[]};
+const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,customSubmissions:[],submissionAGame:{},appearance:null,view:'matchup',entries:[]};
 let state={...defaults}, readable=true;
 try {
  const legacy=readSetup(localStorage,LEGACY_KEY);
@@ -44,7 +44,7 @@ state.selected=state.selected.filter(k=>Object.hasOwn(cues,k));
 const findBuild=(id)=>builds.find(b=>b[0]===id)?.[1]||'Not sure yet';
 if(!Object.hasOwn(starts,state.start))state.start='seated';
 if(!positionFor(state.position))state.position=state.start;
-state.aGame=sanitizeFavorites(state.aGame);state.timelines=sanitizeTimelines(state.timelines);state.customSubmissions=sanitizeCustomSubmissions(state.customSubmissions);
+state.aGame=sanitizeFavorites(state.aGame);state.timelines=sanitizeTimelines(state.timelines);state.customSubmissions=sanitizeCustomSubmissions(state.customSubmissions);state.submissionAGame=sanitizeSubmissionAGame(state.submissionAGame,state.customSubmissions);
 let timer, focusReturn, chosenNode=state.start, installPrompt, logPosition='', positionTrail=[], positionNode=state.position;
 const positionOptions=id=>positionGroups.map(([group,label])=>`<optgroup label="${html(label)}">${positions.filter(p=>p.group===group).map(p=>`<option value="${p.id}"${selected(p.id===id)}>${html(positionLabel(p.id))}</option>`).join('')}</optgroup>`).join('');
 const positionPlan=(p)=>`<div class="layout plan-grid space"><article class="card plan-card"><span class="eyebrow">First objective</span><h3>${html(p.objective)}</h3></article><article class="card plan-card def"><span class="eyebrow">Watch for</span><h3>${html(p.risk)}</h3></article></div>`;
@@ -72,7 +72,7 @@ function matchupInputs(){
 }
 let editorPosition=state.position, flowStart=state.position, draft=null, restart=null, clearRequest=null;
 const planStart=()=>state.view==='flow'?flowStart:state.view==='positions'?positionNode:state.position;
-const finishesAt=position=>submissionOptions(position,state.customSubmissions);
+const finishesAt=position=>submissionOptions(position,state.customSubmissions,state.submissionAGame);
 const recommendationsFor=position=>suggestedRoutes(position,state.aGame,finishesAt);
 const fullPlanSteps=()=>state.timelines[planStart()]??[];
 const activeRestart=()=>restart?.start===planStart()?restart:null;
@@ -160,7 +160,7 @@ function timeline(w=null){
  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg>
  <select data-library-move aria-label="Browse position moves"><option value="">Choose a position move…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label>
  ${pending?.key==='library'&&isSavedAGameMove(current,pending,state.aGame)?aGameBadge:''}</div>
- ${submissions.length?`<details class="move-library submission-library"${state.view==='positions'?' open':''}><summary>Submissions (${submissions.length})</summary><p class="muted small">Select a ruleset-appropriate finish to end this plan.</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${item.custom?'<small>Saved submission</small>':''}${html(item.label)}${isSavedAGameMove(current,{label:item.label,intent:'offense'},state.aGame)?aGameBadge:''}</button>`).join('')}</div></details>`:''}</div>
+ ${submissions.length?`<details class="move-library submission-library"${state.view==='positions'?' open':''}><summary>Submissions (${submissions.length})</summary><p class="muted small">Select a ruleset-appropriate finish to end this plan.</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${item.custom?'<small>Saved submission</small>':''}${html(item.label)}${item.aGame||isSavedAGameMove(current,{label:item.label,intent:'offense'},state.aGame)?aGameBadge:''}</button>`).join('')}</div></details>`:''}</div>
  <div class="move-bubble theirs outcomes-lane"><h3 id="reaction-heading" tabindex="-1">Opponent options</h3>${responses?
  `<p class="small muted">After <strong>${html(pending.label)}</strong></p>
  ${research?`<h4 class="counter-heading">Opponent counters</h4>${responses.reference?`<p class="small muted">Based on <strong>${html(responses.reference)}</strong></p>`:''}${priority?`<p class="small muted"><strong>${html(findBuild(state.them))}:</strong> ${html(priority.mechanic)}. Practice cue, not a prediction.</p>`:''}<div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
@@ -348,33 +348,65 @@ function saveAppearance(patch,selector){
  paintAppearance();refreshAppearanceCard(selector);
 }
 systemTheme.addEventListener('change',()=>{paintAppearance();refreshRecapPreview();});
-let submissionEditId='',submissionEditorPosition=state.position;
+let submissionEditId='',submissionEditorPosition=state.position,finishStarPosition=state.position;
 function submissionSettings(){
  const editing=state.customSubmissions.find(s=>s.id===submissionEditId);
  return `<section class="card submission-settings"><span class="eyebrow">YOUR FINISHES</span><h2 id="submission-settings-heading" tabindex="-1">Submissions</h2><p class="muted space">Save a submission by name and link it to a position. It appears in the timeline when you reach that position.</p>
  <form id="submission-form" class="space"><div class="layout"><label class="input">Submission name<input name="label" maxlength="80" required placeholder="e.g., My scarf-hold finish" value="${html(editing?.label??'')}"></label><label class="input">Linked position<select name="position" required>${positionOptions(editing?.position??submissionEditorPosition)}</select></label></div>
+ <label class="label-inline space"><input type="checkbox" name="submissionAGame" ${checked(editing&&state.submissionAGame[editing.position]?.includes('custom-submission:'+editing.id))}> Mark as an A-game submission</label>
  <div class="actions"><button type="submit" class="primary">${editing?'Save submission':'Add submission'}</button>${editing?'<button type="button" class="subtle" data-action="cancel-submission-edit">Cancel</button>':''}</div></form>
- ${state.customSubmissions.length?`<ul class="saved-submissions" aria-label="Saved submissions">${state.customSubmissions.map(x=>`<li><div><strong>${html(x.label)}</strong><span class="small muted">${html(positionLabel(x.position))}</span></div><div class="submission-actions"><button type="button" class="soft" data-edit-submission="${x.id}" aria-label="Edit ${html(x.label)}">Edit</button><button type="button" class="subtle" data-remove-submission="${x.id}" aria-label="Remove ${html(x.label)}">Remove</button></div></li>`).join('')}</ul>`:'<p class="small muted">No custom submissions yet. The built-in options are still available.</p>'}</section>`;
+ ${state.customSubmissions.length?`<ul class="saved-submissions" aria-label="Saved submissions">${state.customSubmissions.map(x=>`<li><div><strong>${html(x.label)}</strong><span class="small muted">${html(positionLabel(x.position))}</span></div><div class="submission-actions"><button type="button" class="soft" data-edit-submission="${x.id}" aria-label="Edit ${html(x.label)}">Edit</button><button type="button" class="subtle" data-remove-submission="${x.id}" aria-label="Remove ${html(x.label)}">Remove</button></div></li>`).join('')}</ul>`:'<p class="small muted">No custom submissions yet. The built-in options are still available.</p>'}
+ ${submissionStars()}</section>`;
 }
-function latestSubmissions(){
+function submissionStars(){
+ return ` <section class="submission-stars"><h3>A-game submissions</h3><p class="small muted">Star the finishes you want at the top of this position’s list.</p>
+ <label class="input space">Position for A-game submissions<select data-finish-star-position>${positionOptions(finishStarPosition)}</select></label>
+ ${finishesAt(finishStarPosition).length?`<ul class="saved-submissions" aria-label="A-game submission choices">${finishesAt(finishStarPosition).map(x=>`<li><div><strong>${html(x.label)}</strong><span class="small muted">${x.custom?'Custom':'Built-in'}</span></div><button class="soft submission-star" type="button" data-finish-star="${html(x.id)}" aria-label="A-game: ${html(x.label)}" aria-pressed="${!!x.aGame}"><span aria-hidden="true">${x.aGame?'★':'☆'}</span></button></li>`).join('')}</ul>`:'<p class="muted small space">No submissions here yet. Add a custom finish above.</p>'}</section>`;
+}
+function refreshSubmissionStars(selector){
+ const section=$('.submission-stars');if(!section)return;
+ section.outerHTML=submissionStars();
+ $(selector)?.focus({preventScroll:true});
+}
+function latestSubmissionData(){
  const data=readSetup(localStorage,SETUP_KEY);
- return Object.hasOwn(data,'customSubmissions')?sanitizeCustomSubmissions(data.customSubmissions):state.customSubmissions;
+ const items=Object.hasOwn(data,'customSubmissions')?sanitizeCustomSubmissions(data.customSubmissions):state.customSubmissions;
+ const aGame=sanitizeSubmissionAGame(Object.hasOwn(data,'submissionAGame')?data.submissionAGame:state.submissionAGame,items);
+ return {items,aGame};
 }
-function saveSubmissionList(items){
- if(!persist({customSubmissions:items}))return false;
- state.customSubmissions=items;submissionEditId='';render();$('#submission-settings-heading')?.focus();return true;
+function saveSubmissionList(items,aGame,selector='#submission-settings-heading'){
+ const submissionAGame=sanitizeSubmissionAGame(aGame,items);
+ if(!persist({customSubmissions:items,submissionAGame}))return false;
+ state.customSubmissions=items;state.submissionAGame=submissionAGame;submissionEditId='';render();$(selector)?.focus({preventScroll:selector!=='#submission-settings-heading'});return true;
+}
+function toggleFinishStar(id){
+ try{
+  const {items,aGame}=latestSubmissionData(), from=finishStarPosition;
+  if(!submissionOptions(from,items).some(x=>x.id===id)){notice('That submission is no longer available here.');return;}
+  const picked=new Set(aGame[from]??[]);
+  if(picked.has(id))picked.delete(id);else picked.add(id);
+  aGame[from]=[...picked];
+  const submissionAGame=sanitizeSubmissionAGame(aGame,items);
+  if(persist({submissionAGame})){
+   state.submissionAGame=submissionAGame;state.customSubmissions=items;
+   refreshSubmissionStars(`[data-finish-star="${id}"]`);
+  }
+ }catch{notice('Could not save the A-game designation.');}
 }
 function saveSubmission(form){
  const fields=new FormData(form), label=cleanSubmissionName(fields.get('label')), position=fields.get('position');
  if(!positionFor(position)||!label){notice('Enter a submission name and choose its position.');return;}
  try{
-  const latest=latestSubmissions();
+  const {items:latest,aGame}=latestSubmissionData();
   if(submissionEditId&&!latest.some(x=>x.id===submissionEditId)){notice('That submission changed in another window. Reopen Settings and try again.');return;}
   const id=submissionEditId||crypto.randomUUID();
   const items=sanitizeCustomSubmissions([...latest.filter(x=>x.id!==id),{id,position,label}]);
   if(!items.some(x=>x.id===id)){notice(latest.length>=100&&!submissionEditId?'The custom submission list is full.':'That submission name is already available for this position.');return;}
-  submissionEditorPosition=position;
-  if(saveSubmissionList(items))notice('Submission saved for '+positionLabel(position)+'.');
+  const key='custom-submission:'+id;
+  for(const role of Object.keys(aGame))aGame[role]=aGame[role].filter(x=>x!==key);
+  if(fields.has('submissionAGame'))aGame[position]=[...(aGame[position]??[]),key];
+  submissionEditorPosition=position;finishStarPosition=position;
+  if(saveSubmissionList(items,aGame))notice('Submission saved for '+positionLabel(position)+'.');
  }catch{notice('Could not save the submission. Existing entries were not changed.');}
 }
 function settings(){
@@ -546,7 +578,7 @@ document.addEventListener('click',e=>{
   const start=planStart(), steps=planSteps(), from=currentPosition(start,steps);
   const choice=finishesAt(from).find(x=>x.id===b.dataset.planFinish);
   if(choice&&!timelineFinish(steps)&&steps.length<MAX_EXCHANGES){
-   const step={from,label:choice.label,intent:'offense',responseId:choice.id,aGame:isSavedAGameMove(from,{label:choice.label,intent:'offense'},state.aGame)};
+   const step={from,label:choice.label,intent:'offense',responseId:choice.id,aGame:!!choice.aGame||isSavedAGameMove(from,{label:choice.label,intent:'offense'},state.aGame)};
    if(storeTimeline(start,[...steps,step],activeRestart()?fullPlanSteps():null)){restart=null;draft=null;render();$('#turn-heading')?.focus();}
   }
   return;
@@ -555,9 +587,10 @@ document.addEventListener('click',e=>{
   const from=currentPosition(planStart(),planSteps()), move=recommendationsFor(from)[Number(b.dataset.suggestedMove)];
   if(move){draft={...move,key:'suggested',start:planStart(),from};render();$('#reaction-heading')?.focus();}return;
  }
+ if(b.dataset.finishStar){toggleFinishStar(b.dataset.finishStar);return;}
  if(b.dataset.editSubmission){submissionEditId=b.dataset.editSubmission;render();$('#submission-form input')?.focus();return;}
  if(b.dataset.removeSubmission){
-  try{const items=latestSubmissions().filter(x=>x.id!==b.dataset.removeSubmission);if(saveSubmissionList(items))notice('Submission removed from your position list.');}
+  try{const {items,aGame}=latestSubmissionData();if(saveSubmissionList(items.filter(x=>x.id!==b.dataset.removeSubmission),aGame))notice('Submission removed from your position list.');}
   catch{notice('Could not update your submission list.');}
   return;
  }
@@ -570,7 +603,7 @@ document.addEventListener('click',e=>{
  case 'cancel-matchup':closeMatchupEditor();break;
  case 'confirm-landing':{const to=$('[data-success-landing]')?.value;if(positionFor(to))commitReaction('success-manual:'+to);break;}
  case 'jump-submissions':$('#submission-settings-heading')?.focus();break;
- case 'edit-position-submissions':{if(positionFor(b.dataset.submissionPosition))submissionEditorPosition=b.dataset.submissionPosition;submissionEditId='';goto('settings',false);$('#submission-settings-heading')?.focus();break;}
+ case 'edit-position-submissions':{if(positionFor(b.dataset.submissionPosition))submissionEditorPosition=finishStarPosition=b.dataset.submissionPosition;submissionEditId='';goto('settings',false);$('#submission-settings-heading')?.focus();break;}
  case 'cancel-submission-edit':submissionEditId='';render();$('#submission-settings-heading')?.focus();break;
  case 'jump-agame':$('#editor-heading')?.focus();break;
  case 'editor-flow':{
@@ -623,6 +656,7 @@ document.addEventListener('click',e=>{
 });
 content.addEventListener('change',async e=>{
  const t=e.target, k=t.dataset.pick;
+ if(t.matches('[data-finish-star-position]')){if(positionFor(t.value)){finishStarPosition=t.value;refreshSubmissionStars('[data-finish-star-position]');}return;}
  if(t.matches('[data-palette-source]')){
   if(Object.hasOwn(suggestions,t.value)){paletteSource=t.value;refreshAppearanceCard('[data-palette-source]');}
   return;
@@ -705,6 +739,7 @@ content.addEventListener('change',async e=>{
    if(Object.hasOwn(data,'aGame'))next.aGame=sanitizeFavorites(data.aGame);
    if(Object.hasOwn(data,'timelines'))next.timelines=sanitizeTimelines(data.timelines);
    if(Object.hasOwn(data,'customSubmissions'))next.customSubmissions=sanitizeCustomSubmissions(data.customSubmissions);
+   if(Object.hasOwn(data,'submissionAGame')||Object.hasOwn(data,'customSubmissions'))next.submissionAGame=sanitizeSubmissionAGame(Object.hasOwn(data,'submissionAGame')?data.submissionAGame:state.submissionAGame,next.customSubmissions??state.customSubmissions);
    if(Object.hasOwn(data,'appearance'))next.appearance=sanitizeAppearance(data.appearance);
    if(typeof data.matchupConfigured==='boolean')next.matchupConfigured=data.matchupConfigured;
    if(typeof data.useMyGame==='boolean')next.useMyGame=data.useMyGame;
@@ -714,7 +749,7 @@ content.addEventListener('change',async e=>{
     if(imported.length)notice('Rounds imported, but the saved setup could not be restored.');
     return;
    }
-   Object.assign(state,next);submissionEditId='';submissionEditorPosition=state.position;paletteSource='';paintAppearance();draft=null;restart=null;matchupApplied=state.matchupConfigured===true;matchupEditing=!matchupApplied;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
+   Object.assign(state,next);submissionEditId='';submissionEditorPosition=finishStarPosition=state.position;paletteSource='';paintAppearance();draft=null;restart=null;matchupApplied=state.matchupConfigured===true;matchupEditing=!matchupApplied;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
   }catch{notice('That file is not a valid Counterweight backup.');}finally{t.value='';}
  }
 });
