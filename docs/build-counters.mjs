@@ -9,7 +9,7 @@ const mechanics={
  P:'Pressure and close contact',
 };
 const byFamily={
- rubberGuard:'BI',rubberRecovery:'PM',truckEntry:'IM',truckRetain:'MI',
+ russianEntry:'IM',russianSingle:'MI',russianRetain:'BI',rubberGuard:'BI',rubberRecovery:'PM',truckEntry:'IM',truckRetain:'MI',
  whizzerDef:'IM',dlrClear:'FM',rdlrClear:'FM',kClear:'IM',slxClear:'FM',
  reverseHalf:'MI',hookSweepDef:'MF',coverShield:'MF',standGuard:'FM',
  closedRecover:'BM',recoverSit:'PM',shoulderHold:'IM',scarfPillow:'IF',

@@ -5,7 +5,9 @@ export const positionGroups = [
 const p=(id,group,title,perspective,objective,risk,drill,routes)=>({id,group,title,perspective,objective,risk,drill,routes});
 export const positions=[
  p('standing','neutral','Standing','Neutral','Win a usable tie or angle before choosing a takedown or guard entry.','Don’t chase a moving opponent with your feet crossed or your posture folded.','Start with no grips. Score the first stable angle or controlled guard entry.',[
-  ['You follow a takedown into open guard','open-top'],['You sit into guard with a connection','seated'],['Your partner is already seated','open-top']]),
+  ['You follow a takedown into open guard','open-top'],['You sit into guard with a connection','seated'],['Your partner is already seated','open-top'],['You establish the Russian tie','russian-tie']]),
+ p('russian-tie','neutral','Russian tie','Controlling','Keep the standing two-on-one and choose an opening for a takedown, or disengage with balance.','If the grip breaks and both square up, treat it as standing neutral.','Start with the two-on-one already in place and decide whether the tie holds, the takedown settles, or both return to neutral.',[
+  ['Takedown settles and they retain open guard','open-top'],['Takedown settles with one leg trapped','top'],['They turtle and you secure top control','turtle-top'],['Both disengage to standing neutral','standing']]),
  p('seated','neutral','Seated start','Guard player','Make a connection before choosing between sitting up and bringing your partner into your guard.','If they step past your feet, recover your defensive line instead of reaching after them.','Alternate a standing and seated partner. Score a stable first connection, then reset.',[
   ['You establish butterfly hooks','butterfly-bottom'],['You establish a half guard connection','bottom'],['They make you play from your back','open-bottom']]),
 
