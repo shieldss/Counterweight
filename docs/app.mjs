@@ -1,3 +1,6 @@
+import {moveName,builtInMoves,sanitizeMoveLibrary,movesForPosition,presentMove} from './move-library.mjs';
+import {normalizeMove} from './counters.mjs';
+import {correctMoveIntent} from './russian-tie.mjs';
 import {parseSubmissionVideo,submissionVideo} from './submission-videos.mjs';
 import {legPlaybooks,legMoveByKey,legSources,legRules,legSafety,legFollowUp} from './leg-flows.mjs';
 import {suggestedRoutes} from './position-recommendations.mjs';
@@ -12,7 +15,7 @@ import {LEGACY_KEY,SETUP_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,append
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
-const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,customSubmissions:[],submissionAGame:{},appearance:null,view:'matchup',entries:[]};
+const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,customSubmissions:[],moveLibrary:null,submissionAGame:{},appearance:null,view:'matchup',entries:[]};
 let state={...defaults}, readable=true;
 try {
  const legacy=readSetup(localStorage,LEGACY_KEY);
@@ -46,7 +49,7 @@ state.selected=state.selected.filter(k=>Object.hasOwn(cues,k));
 const findBuild=(id)=>builds.find(b=>b[0]===id)?.[1]||'Not sure yet';
 if(!Object.hasOwn(starts,state.start))state.start='seated';
 if(!positionFor(state.position))state.position=state.start;
-state.aGame=sanitizeFavorites(state.aGame);state.timelines=sanitizeTimelines(state.timelines);state.customSubmissions=sanitizeCustomSubmissions(state.customSubmissions);state.submissionAGame=sanitizeSubmissionAGame(state.submissionAGame,state.customSubmissions);
+state.moveLibrary=sanitizeMoveLibrary(state.moveLibrary);state.aGame=sanitizeFavorites(state.aGame);state.timelines=sanitizeTimelines(state.timelines);state.customSubmissions=sanitizeCustomSubmissions(state.customSubmissions);state.submissionAGame=sanitizeSubmissionAGame(state.submissionAGame,state.customSubmissions);
 let settingsSection='', timer, focusReturn, installPrompt, logPosition='', positionTrail=[], positionNode=state.position;
 const positionOptions=id=>positionGroups.map(([group,label])=>`<optgroup label="${html(label)}">${positions.filter(p=>p.group===group).map(p=>`<option value="${p.id}"${selected(p.id===id)}>${html(positionLabel(p.id))}</option>`).join('')}</optgroup>`).join('');
 const positionPlan=(p)=>`<div class="layout plan-grid space"><article class="card plan-card"><span class="eyebrow">First objective</span><h3>${html(p.objective)}</h3></article><article class="card plan-card def"><span class="eyebrow">Watch for</span><h3>${html(p.risk)}</h3></article></div>`;
@@ -76,7 +79,18 @@ function matchupInputs(){
 let editorPosition=state.position, flowStart=state.position, draft=null, restart=null, clearRequest=null;
 const planStart=()=>state.view==='flow'?flowStart:state.view==='positions'?positionNode:state.position;
 const finishesAt=position=>submissionOptions(position,state.customSubmissions,state.submissionAGame);
-const recommendationsFor=position=>suggestedRoutes(position,state.aGame,finishesAt);
+const visibleMove=(position,move)=>presentMove(position,move,state.moveLibrary);
+function visibleQuickMoves(position){
+ const seen=new Set();
+ return moveOptions(position,state.aGame).flatMap(original=>{
+  const move=visibleMove(position,original);
+  if(!move)return [];
+  const key=move.intent+':'+normalizeMove(move.label);
+  if(seen.has(key))return [];
+  seen.add(key);return [move];
+ });
+}
+const recommendationsFor=position=>suggestedRoutes(position,state.aGame,finishesAt,visibleMove);
 const fullPlanSteps=()=>state.timelines[planStart()]??[];
 const activeRestart=()=>restart?.start===planStart()?restart:null;
 const planSteps=()=>activeRestart()?fullPlanSteps().slice(0,restart.index):fullPlanSteps();
@@ -101,7 +115,13 @@ function exchange(step,index){
  <div class="lanes exchange-lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${finish?'submission':step.intent}</span><b>${html(step.label)}</b>${favorite?aGameBadge:''}</div>${state.view==='matchup'?flowArrow:''}<div class="move-bubble ${won?'won':'theirs'}"><span class="eyebrow">${finish?'✓ Submission':won?'✓ Move worked':step.responseId?.startsWith('counter:')?'Opponent counter':'Outcome'}</span><b>${html(reaction.label)}</b></div></div>${finish?'':`<p class="turn-to small"><span aria-hidden="true">↓</span> ${reaction.to===step.from?'Stays at':'Next:'} <strong>${html(positionLabel(reaction.to))}</strong></p>`}</li>`;
 }
 function libraryMoves(id){
- return intentions.flatMap(intent=>(positionCatalog[id]?.[intent]??[]).map(([group,moves])=>({intent,group,moves})));
+ const groups=new Map();
+ for(const {intent,group,label} of movesForPosition(id,state.moveLibrary)){
+  const key=intent+':'+group;
+  if(!groups.has(key))groups.set(key,{intent,group,moves:[]});
+  groups.get(key).moves.push(label);
+ }
+ return [...groups.values()];
 }
 function timelineReset(disabled){
  return `<button type="button" class="subtle timeline-reset" data-action="timeline-clear" aria-label="Clear timeline and start over" title="Clear timeline and start over"${disabled?' disabled':''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.6 6.5M3 11V5m0 6h6"/></svg></button>`;
@@ -138,14 +158,15 @@ function legDilemmas(from){
  const book=legPlaybooks[from];
  if(!book)return '';
  const full=positionFor(from)?.group==='legs';
- const last=planSteps().at(-1),reaction=last&&savedResponse(last), follow=legFollowUp(from,last?.responseId);
+ const last=planSteps().at(-1),reaction=last&&savedResponse(last), next=legFollowUp(from,last?.responseId),follow=next&&visibleMove(from,next);
  return `<section class="leg-dilemmas" aria-label="${full?'Leg-lock decision points':'Leg-lock entry'}">
  <span class="eyebrow">${full?'LEG LOCK PLAYBOOK':'OPTIONAL LEG-LOCK ENTRY'}</span>
  <h3>${full?'Read the reaction':'Try a leg-entanglement route'}</h3>
  ${full&&reaction&&last.responseId?.startsWith('counter:leg:')?`<p class="small leg-previous"><strong>Previous reaction:</strong> ${html(reaction.label)}</p>`:''}
  ${follow?`<button type="button" class="turn-button leg-follow-up" data-leg-move="${follow.key}"><small>Try next after that reaction</small><strong>${html(follow.label)}</strong></button>`:''}
  <div class="leg-cue-grid">${book.dilemma.map(([cue,key])=>{
-  const m=legMoveByKey(from,key);
+  const m=visibleMove(from,legMoveByKey(from,key));
+  if(!m)return '';
   return `<button type="button" class="turn-button leg-cue" data-leg-move="${key}"><small>${html(cue)}</small><strong>${html(m.label)}</strong>${isSavedAGameMove(from,m,state.aGame)?aGameBadge:''}</button>`;
  }).join('')}</div>
  <details class="leg-rules"><summary>Rules, safety and sources</summary><p class="small muted">${html(legSafety)}</p>
@@ -163,7 +184,7 @@ function timeline(w=null){
   const recap=makeRecap(start,steps,state.aGame);
   if(recap)return completedTimeline(recap,steps);
  }
- const options=moveOptions(current,state.aGame), submissions=finishesAt(current);
+ const options=visibleQuickMoves(current), submissions=finishesAt(current);
  return `<section class="card timeline-panel${state.view==='matchup'?' match-flow':''}"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':state.view==='positions'?'Position flow':'Matchup timeline'}</h2></div>${timelineReset(!full.length&&!pending)}</div>
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
  <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
@@ -187,7 +208,7 @@ function timeline(w=null){
  ${responses.successes.length?`<div class="turn-options">${responses.successes.map(r=>responseButton(r,true)).join('')}</div>`:''}
  ${!responses.successes.length?`<label class="input">Choose where you landed<select data-success-landing><option value="">Choose a position…</option>${positionOptions('')}</select></label><button class="turn-button success-button" type="button" data-action="confirm-landing" disabled>Record successful landing</button>`:''}</div>
  <details class="response-outcomes"><summary>Other position outcomes</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(r=>responseButton(r)).join('')}</div></details>`:'<p class="small muted">Choose your move to see successful landings and possible counters.</p>'}</div></div>`}
- <button type="button" class="subtle favorites-icon" data-edit-plan="${current}" aria-label="Edit favorites for this position" title="Edit favorites for this position"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6 18 11M4 20l5-1L21 7l-4-4L5 15l-1 5Z"/></svg></button></div></div></section>`;
+ <button type="button" class="subtle favorites-icon" data-edit-plan="${current}" aria-label="Edit favorites for this position" title="Edit favorites for this position"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6 18 11M4 20l5-1L21 7l-4-4L5 15l-1 5Z"/></svg></button><button type="button" class="subtle manage-moves-shortcut" data-manage-moves="${html(current)}" title="Manage moves" aria-label="Manage moves for this position">${sectionIcon('M4 6h16M4 12h16M4 18h9m4 0h4m-2-2v4')}</button></div></div></section>`;
 }
 function storeTimeline(start,steps,expected=null){
  let latest=state.timelines;
@@ -210,10 +231,10 @@ const editorStep=(n,title,body)=>`<div class="editor-step"><span class="step-num
 let savedEditorPosition='';
 function favoriteSelect(intent,id){
  const saved=state.aGame[id]?.[intent]??'';
- const suggested=positionMoves(id)[intent];
- const sourced=positionCatalog[id]?.[intent]??[];
+ const suggested=visibleMove(id,{intent,label:positionMoves(id)[intent]})?.label??'';
+ const sourced=libraryMoves(id).filter(x=>x.intent===intent).map(x=>[x.group,x.moves]);
  const personal=String(state.moves||'').split(/[,\n]/).map(cleanMove).filter(label=>label&&!(id==='standing'&&intent==='defense'&&isRussianTie(label)));
- const groups=[['Starter option',[suggested]],...sourced,['From My Game',personal]];
+ const groups=[...sourced,['From My Game',personal.map(label=>visibleMove(id,{intent,label})?.label).filter(Boolean)]];
  // Keep the exact saved label selectable if a catalog spelling differs.
  const seen=new Set();
  const grouped=groups.map(([name,entries])=>[name,entries.filter(x=>{
@@ -230,7 +251,7 @@ function favoriteSelect(intent,id){
  <label class="input">Favorite ${intent} move<select name="${intent}" data-favorite-select><option value="">Use suggested move</option>${markup}<option value="__custom"${selected(custom)}>Enter a custom move…</option></select></label><label class="input space" ${custom?'':'hidden'}>Custom ${intent} move<input name="${intent}Custom" maxlength="80" value="${custom?html(saved):''}" ${custom?'required':'disabled'}></label>
  <div class="editor-reference-picker" data-reference-picker="${intent}" ${showReference?'':'hidden'}><label class="input">Use defenses from<select name="${intent}Reference" ${showReference?'':'disabled'}><option value="">None · choose outcomes manually</option>${referenceGroups}</select></label><p class="small muted">Optional. Pick a similar move from this position. Your custom name stays the same.</p></div>
  <p class="small muted" data-russian-offense="${intent}" ${id==='standing'&&intent==='defense'&&isRussianTie(saved)?'':'hidden'}>The Russian tie appears under offense in the timeline.</p>
- <div class="editor-preview"><span class="eyebrow" data-preview-kind="${intent}">${saved?'Favorite':'Suggested'}</span><b data-preview-value="${intent}">${html(saved||suggested)}</b></div></section>`;
+ <div class="editor-preview"><span class="eyebrow" data-preview-kind="${intent}">${saved?'Favorite':'Suggested'}</span><b data-preview-value="${intent}">${html(saved||suggested||'No starter move')}</b></div></section>`;
 }
 function aGameEditor(){
  const refs=(positionCatalog[editorPosition]?.refs??[]).map(id=>catalogSources[id]);
@@ -427,9 +448,100 @@ function saveSubmission(form){
   if(saveSubmissionList(items,aGame))notice('Submission saved for '+positionLabel(position)+'.');
  }catch{notice('Could not save the submission. Existing entries were not changed.');}
 }
+let movePosition=state.position,moveEdit='',showBuiltIns=false;
+function referenceChoices(position,value){
+ return '<option value="">None · choose outcomes manually</option>'+defenseReferences(position).map(({group,labels})=>`<optgroup label="${html(group)}">${labels.map(label=>`<option value="${html(label)}"${selected(value===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('');
+}
+function moveManager(){
+ const entries=movesForPosition(movePosition,state.moveLibrary,true);
+ const edit=entries.find(x=>x.key===moveEdit);
+ const custom=entries.filter(x=>x.custom), builtin=entries.filter(x=>!x.custom);
+ const newMove=moveEdit==='new';
+ const builtinEdit=!!edit&&!edit.custom;
+ const row=m=>`<li><div><strong>${html(m.label)}</strong><span class="muted small">${m.intent==='offense'?'Offense':'Defense'}${m.hidden?' · Hidden':m.modified?' · Renamed':''}</span></div><div class="submission-actions">
+ ${!m.hidden?`<button type="button" class="soft" data-move-command="edit" data-move-key="${html(m.key)}" aria-label="Edit ${html(m.label)}">Edit</button><button type="button" class="subtle" data-move-command="${m.custom?'delete':'hide'}" data-move-key="${html(m.key)}" aria-label="${m.custom?'Delete':'Hide'} ${html(m.label)}">${m.custom?'Delete':'Hide'}</button>`:''}
+ ${m.modified?`<button type="button" class="subtle" data-move-command="restore" data-move-key="${html(m.key)}" aria-label="Restore ${html(m.label)}">Restore</button>`:''}</div></li>`;
+ return `<section class="card move-manager" aria-labelledby="moves-heading">
+ <div class="section-head"><div><span class="eyebrow">POSITION LIBRARY</span><h2 id="moves-heading" tabindex="-1">Moves</h2></div><button type="button" class="primary" data-move-command="new">Add move</button></div>
+ <p class="muted">Add or edit a move for a position. You can hide built-in moves and restore them later. Saved timelines keep the original steps.</p>
+ <div class="space">${field('Show moves for','movePosition',positionOptions(movePosition))}</div>
+ ${newMove||edit?`<form id="move-form" class="move-manager-form space"><h3>${edit?'Edit move':'New custom move'}</h3>
+ <label class="input space">Move name<input name="label" maxlength="80" required value="${html(edit?.label??'')}"></label>
+ ${builtinEdit?`<p class="muted small space">Renaming this built-in move keeps its existing counters and transitions.</p>`:`<div class="layout space"><label class="input">Position<select name="position">${positionOptions(edit?.position??movePosition)}</select></label><label class="input">Role<select name="intent"><option value="offense"${selected(edit?.intent==='offense')}>Offense</option><option value="defense"${selected(edit?.intent==='defense')}>Defense</option></select></label></div>
+ <label class="input space">Use defenses from (optional)<select name="reference">${referenceChoices(edit?.position??movePosition,edit?.reference)}</select><span>Choose a similar built-in move from the same position.</span></label>`}
+ <div class="actions"><button type="submit" class="primary">Save move</button><button type="button" class="soft" data-move-command="cancel">Cancel</button></div></form>`:''}
+ <h3 class="space">Custom moves</h3>${custom.length?`<ul class="saved-submissions" aria-label="Custom moves">${custom.map(row).join('')}</ul>`:'<p class="small muted space">No custom moves for this position yet.</p>'}
+ <details class="move-builtins space"${showBuiltIns?' open':''}><summary>Built-in moves (${builtin.length})</summary><ul class="saved-submissions" aria-label="Built-in moves">${builtin.map(row).join('')}</ul></details></section>`;
+}
+function latestMoves(){
+ const setup=readSetup(localStorage,SETUP_KEY);
+ return {library:sanitizeMoveLibrary(Object.hasOwn(setup,'moveLibrary')?setup.moveLibrary:state.moveLibrary),
+  favorites:sanitizeFavorites(Object.hasOwn(setup,'aGame')?setup.aGame:state.aGame)};
+}
+function updateMoveFavorite(favorites,entry,newLabel){
+ const options=favorites[entry.position], intent=entry.intent;
+ if(!options||normalizeMove(options[intent])!==normalizeMove(entry.label))return;
+ options[intent]=newLabel;
+ if(!newLabel)delete options[intent+'Reference'];
+}
+function applyMoveLibrary(library,favorites,message){
+ const moveLibrary=sanitizeMoveLibrary(library),aGame=sanitizeFavorites(favorites);
+ if(!persist({moveLibrary,aGame}))return;
+ state.moveLibrary=moveLibrary;state.aGame=aGame;moveEdit='';draft=null;render();$('#moves-heading')?.focus();notice(message);
+}
+function handleMoveCommand(command,key){
+ showBuiltIns=$('.move-builtins')?.open??false;
+ if(command==='new'||command==='cancel'||command==='edit'){
+  moveEdit=command==='new'?'new':command==='edit'?key:'';
+  render();(moveEdit?$('#move-form [name=label]'):$('#moves-heading'))?.focus();return;
+ }
+ try{
+  const {library,favorites}=latestMoves();
+  const entry=movesForPosition(movePosition,library,true).find(x=>x.key===key);
+  if(!entry)return;
+  if(command==='delete'&&entry.custom){
+   if(!window.confirm('Delete "'+entry.label+'"? It will stay in any saved timelines.'))return;
+   library.custom=library.custom.filter(x=>x.id!==entry.id);updateMoveFavorite(favorites,entry,'');
+   applyMoveLibrary(library,favorites,'Custom move deleted. Saved timelines are unchanged.');
+  }else if((command==='hide'||command==='restore')&&!entry.custom){
+   library.overrides=library.overrides.filter(x=>x.position!==movePosition||x.key!==key);
+   if(command==='hide')library.overrides.push({position:movePosition,key,label:entry.label,hidden:true});
+   updateMoveFavorite(favorites,entry,command==='hide'?'':entry.sourceLabel??entry.label);
+   applyMoveLibrary(library,favorites,command==='hide'?'Built-in move hidden. You can restore it here.':'Original move restored.');
+  }
+ }catch{notice('Could not update the move library.');}
+}
+function saveMove(form){
+ const fields=new FormData(form),label=moveName(fields.get('label'));
+ if(!label){notice('Enter a move name.');return;}
+ showBuiltIns=$('.move-builtins')?.open??false;
+ try{
+  const {library,favorites}=latestMoves(), entry=movesForPosition(movePosition,library,true).find(x=>x.key===moveEdit);
+  if(moveEdit!=='new'&&!entry){notice('That move changed in another window. Reopen Settings and try again.');return;}
+  const builtin=entry&&!entry.custom, position=builtin?entry.position:fields.get('position');
+  const intent=builtin?entry.intent:correctMoveIntent(position,label,fields.get('intent'));
+  if(!positionFor(position)||!intentions.includes(intent))return;
+  const conflict=other=>other.key!==entry?.key&&other.intent===intent&&normalizeMove(other.label)===normalizeMove(label);
+  if([...builtInMoves(position),...movesForPosition(position,library,true)].some(conflict)){
+   notice('That move name is already used for this position and role.');return;
+  }
+  if(builtin){
+   library.overrides=library.overrides.filter(x=>x.position!==position||x.key!==entry.key);
+   library.overrides.push({position,key:entry.key,label,hidden:false});
+  }else{
+   if(!entry&&library.custom.length>=300){notice('The custom move library is full.');return;}
+   const id=entry?.id??crypto.randomUUID();
+   library.custom=[...library.custom.filter(x=>x.id!==id),{id,position,intent,label,reference:fields.get('reference')}];
+  }
+  if(entry)updateMoveFavorite(favorites,entry,entry.position===position&&entry.intent===intent?label:'');
+  movePosition=position;
+  applyMoveLibrary(library,favorites,'Move saved for '+positionLabel(position)+'.');
+ }catch{notice('Could not save the move.');}
+}
 const settingsLinks=[
  ['profile','My profile','Height, weight, strengths and favorite moves','M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'],
  ['agame','My A-game','Favorite offense and defense by position','m12 3 2.7 5.7 6.3.9-4.5 4.5 1 6.3-5.5-3-5.5 3 1-6.3L3 9.6l6.3-.9L12 3Z'],
+ ['moves','Moves','Add custom moves or customize the built-in library','M4 6h16M4 12h16M4 18h9m4 0h4m-2-2v4'],
  ['submissions','Submissions','Add custom finishes and star your A-game submissions','M12 3v4m0 10v4M3 12h4m10 0h4m-3-1a6 6 0 1 1-12 2 6 6 0 0 1 12-2Zm-6 1h.01'],
  ['appearance','Appearance','Themes, light and dark mode, and colors','M12 3a9 9 0 1 0 0 18h1a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.4h1a5 5 0 0 0 5-5c0-4.4-4-8-9-8ZM7 12h.01M9 7h.01M14 7h.01M17 10h.01'],
  ['backup','Backups & data','Export or restore your plans and round log','M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'],
@@ -444,6 +556,7 @@ function settings(){
  const panels={
   profile:()=>`<section class="card"><h2 tabindex="-1">My profile</h2><p class="muted space">Personalize your playbook. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>These names appear under From My Game in the favorites editor.</span></label></section>`,
   agame:aGameEditor,
+  moves:moveManager,
   submissions:submissionSettings,
   appearance:appearanceCard,
   backup:()=>`<section class="card"><h2 tabindex="-1">Backups &amp; data</h2><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>`,
@@ -596,7 +709,7 @@ function commitReaction(chosen){
  const start=planStart(), steps=planSteps();
  if(draft?.start!==start||timelineFinish(steps)||steps.length>=MAX_EXCHANGES||draft.from!==currentPosition(start,steps))return;
  const choices=responseChoices(draft.from,draft,state.selected);
- const step={from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen,aGame:isSavedAGameMove(draft.from,draft,state.aGame)};
+ const step={from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen,...(draft.sourceLabel&&chosen.startsWith('success:')?{sourceLabel:draft.sourceLabel}:{}),aGame:isSavedAGameMove(draft.from,draft,state.aGame)};
  const manual=chosen.startsWith('success-manual:')&&!choices.successes.length&&savedResponse(step);
  const valid=chosen==='position:stay'||manual||[...choices.successes,...choices.counters,...choices.outcomes].some(x=>x.id===chosen);
  if(valid&&storeTimeline(start,[...steps,step],activeRestart()?fullPlanSteps():null)){restart=null;draft=null;render();$('#turn-heading')?.focus();}
@@ -613,6 +726,8 @@ document.addEventListener('click',e=>{
   else{matchupEditing=true;matchupDraft??=matchupInputs();render();$('#matchup-toggle')?.focus();}
   return;
  }
+ if(b.dataset.manageMoves&&positionFor(b.dataset.manageMoves)){movePosition=b.dataset.manageMoves;moveEdit='';openSettingsSection('moves');return;}
+ if(b.dataset.moveCommand){handleMoveCommand(b.dataset.moveCommand,b.dataset.moveKey);return;}
  if(b.dataset.settingsSection){openSettingsSection(b.dataset.settingsSection);return;}
  if(b.dataset.view==='settings'){openSettingsSection('');return;}
  if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){if(state.view==='matchup')flowStart=state.position;else if(state.view==='positions')flowStart=positionNode;}goto(b.dataset.view);return;}
@@ -639,11 +754,11 @@ document.addEventListener('click',e=>{
   return;
  }
  if(b.dataset.legMove&&!timelineFinish(planSteps())&&planSteps().length<MAX_EXCHANGES){
-  const start=planStart(),from=currentPosition(start,planSteps()),move=legMoveByKey(from,b.dataset.legMove);
-  if(move){draft={key:'leg:'+move.key,label:move.label,intent:move.intent,start,from};render();$('#reaction-heading')?.focus();}
+  const start=planStart(),from=currentPosition(start,planSteps()),original=legMoveByKey(from,b.dataset.legMove),move=original&&visibleMove(from,original);
+  if(move){draft={...move,key:'leg:'+move.key,start,from};render();$('#reaction-heading')?.focus();}
   return;
  }
- if(b.dataset.planMove&&!timelineFinish(planSteps())&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=moveOptions(from,state.aGame).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}
+ if(b.dataset.planMove&&!timelineFinish(planSteps())&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=visibleQuickMoves(from).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}
  if(b.dataset.planReaction!==undefined){commitReaction(b.dataset.planReaction);return;}
  if(b.dataset.positionLog){openPositionLog(b.dataset.positionLog);return;}
  if(b.dataset.positionRoute&&positionFor(b.dataset.positionRoute)){positionTrail.push(positionNode);positionNode=b.dataset.positionRoute;draft=null;restart=null;render();$('#timeline-heading')?.focus();return;}
@@ -702,6 +817,12 @@ document.addEventListener('click',e=>{
 });
 content.addEventListener('change',async e=>{
  const t=e.target, k=t.dataset.pick;
+ if(k==='movePosition'){if(positionFor(t.value)){movePosition=t.value;moveEdit='';showBuiltIns=$('.move-builtins')?.open??false;refreshFocus('[data-pick="movePosition"]');}return;}
+ if(t.matches('#move-form [name=position]')){
+  const list=t.form.elements.reference;
+  if(list)list.innerHTML=referenceChoices(t.value,'');
+  return;
+ }
  if(t.matches('[data-finish-star-position]')){if(positionFor(t.value)){finishStarPosition=t.value;refreshSubmissionStars('[data-finish-star-position]');}return;}
  if(t.matches('[data-palette-source]')){
   if(Object.hasOwn(suggestions,t.value)){paletteSource=t.value;refreshAppearanceCard('[data-palette-source]');}
@@ -725,7 +846,7 @@ content.addEventListener('change',async e=>{
  if(t.matches('[data-library-move]')){
   const start=planStart(),from=currentPosition(start,planSteps());
   const group=libraryMoves(from).find(({intent,moves})=>moves.some(label=>t.value===intent+':'+label));
-  if(group){draft={key:'library',label:t.value.slice(group.intent.length+1),intent:group.intent,start,from};render();$('#reaction-heading')?.focus();}
+  if(group){const entry=visibleMove(from,{label:t.value.slice(group.intent.length+1),intent:group.intent});if(!entry)return;draft={...entry,key:'library',start,from};render();$('#reaction-heading')?.focus();}
   else if(draft?.key==='library'){draft=null;render();$('[data-library-move]')?.focus();}
   return;
  }
@@ -784,6 +905,7 @@ content.addEventListener('change',async e=>{
    if(Array.isArray(data.selected))next.selected=[...new Set(data.selected.filter(k=>typeof k==='string'&&Object.hasOwn(cues,k)))];
    if(Object.hasOwn(data,'aGame'))next.aGame=sanitizeFavorites(data.aGame);
    if(Object.hasOwn(data,'timelines'))next.timelines=sanitizeTimelines(data.timelines);
+   if(Object.hasOwn(data,'moveLibrary'))next.moveLibrary=sanitizeMoveLibrary(data.moveLibrary);
    if(Object.hasOwn(data,'customSubmissions'))next.customSubmissions=sanitizeCustomSubmissions(data.customSubmissions);
    if(Object.hasOwn(data,'submissionAGame')||Object.hasOwn(data,'customSubmissions'))next.submissionAGame=sanitizeSubmissionAGame(Object.hasOwn(data,'submissionAGame')?data.submissionAGame:state.submissionAGame,next.customSubmissions??state.customSubmissions);
    if(Object.hasOwn(data,'appearance'))next.appearance=sanitizeAppearance(data.appearance);
@@ -795,7 +917,7 @@ content.addEventListener('change',async e=>{
     if(imported.length)notice('Rounds imported, but the saved setup could not be restored.');
     return;
    }
-   Object.assign(state,next);submissionEditId='';submissionEditorPosition=finishStarPosition=state.position;paletteSource='';paintAppearance();draft=null;restart=null;matchupApplied=state.matchupConfigured===true;matchupEditing=!matchupApplied;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
+   Object.assign(state,next);moveEdit='';movePosition=state.position;submissionEditId='';submissionEditorPosition=finishStarPosition=state.position;paletteSource='';paintAppearance();draft=null;restart=null;matchupApplied=state.matchupConfigured===true;matchupEditing=!matchupApplied;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
   }catch{notice('That file is not a valid Counterweight backup.');}finally{t.value='';}
  }
 });
@@ -819,6 +941,7 @@ content.addEventListener('invalid',e=>{
  if(e.target.form?.id==='matchup-form'&&e.target.closest('#matchup-details'))$('#matchup-details').open=true;
 },true);
 content.addEventListener('submit',e=>{
+ if(e.target.id==='move-form'){e.preventDefault();saveMove(e.target);return;}
  if(e.target.id==='submission-form'){e.preventDefault();saveSubmission(e.target);return;}
  if(e.target.id==='matchup-form'){e.preventDefault();saveMatchup(e.target);return;}
  if(e.target.id!=='agame-form')return;
@@ -847,7 +970,7 @@ function previewFavorite(form,intent){
  picker.hidden=!show;
  form.elements[intent+'Reference'].disabled=!show;
  form.querySelector('[data-preview-kind="'+intent+'"]').textContent=option?'Your pick':'Suggested';
- form.querySelector('[data-preview-value="'+intent+'"]').textContent=value||(custom?'Enter a move name':positionMoves(editorPosition)[intent]);
+ form.querySelector('[data-preview-value="'+intent+'"]').textContent=value||(custom?'Enter a move name':visibleMove(editorPosition,{intent,label:positionMoves(editorPosition)[intent]})?.label||'No starter move');
  form.dataset.dirty='true';
  $('#editor-status').textContent='Unsaved changes.';
  savedEditorPosition='';

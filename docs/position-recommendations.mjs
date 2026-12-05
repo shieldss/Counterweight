@@ -21,30 +21,31 @@ function isProgression(from,to){
 
 // Use only existing move-specific successful landings. An opponent response,
 // a manual outcome, or a variant that holds the same position is not an edge.
-function advancingMoves(from,favorites){
+function advancingMoves(from,favorites,present){
  const seen=new Set();
  const preset=moveOptions(from,favorites);
  const catalog=['offense','defense'].flatMap(intent=>(positionCatalog[from]?.[intent]??[])
   .flatMap(([,labels])=>labels.map(label=>({label,intent}))));
- return [...preset,...catalog].flatMap(move=>{
+ return [...preset,...catalog].flatMap(original=>{
+  const move=present(from,original);if(!move)return [];
   const key=normalizeMove(move.label);
   if(!key||seen.has(key))return [];
   seen.add(key);
-  return successChoices(from,move.label)
+  return successChoices(from,move.sourceLabel??move.label)
    .filter(landing=>isProgression(from,landing.to))
    .map(landing=>({label:move.label,intent:move.intent,to:landing.to,responseId:landing.id,
-    ...(move.favorite?{favorite:true}:{}),...(move.reference?{reference:move.reference}:{})}));
+    ...(move.favorite?{favorite:true}:{}),...(move.sourceLabel?{sourceLabel:move.sourceLabel}:{}),...(move.reference?{reference:move.reference}:{})}));
  });
 }
 
 // Find the nearest listed finish along each prospective branch. A bounded
 // breadth-first search, with the original position excluded, prevents loops
 // or suggesting a move as useful merely because it comes right back.
-export function suggestedRoutes(from,favorites={},finishesAt=()=>[]){
+export function suggestedRoutes(from,favorites={},finishesAt=()=>[],present=(_from,move)=>move){
  if(!positionFor(from))return [];
  const movesByPosition=new Map(),finishByPosition=new Map();
  function movesAt(id){
-  if(!movesByPosition.has(id))movesByPosition.set(id,advancingMoves(id,favorites));
+  if(!movesByPosition.has(id))movesByPosition.set(id,advancingMoves(id,favorites,present));
   return movesByPosition.get(id);
  }
  function hasFinish(id){
