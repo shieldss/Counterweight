@@ -342,7 +342,7 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .recap-video{display:inline-flex;align-items:center;gap:.5em;min-height:44px;margin-top:8px;padding:5px 12px;border:1px solid var(--accent-line);border-radius:12px;background:var(--raised);color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:.16em}
 
 /* Matchup and Positions share a high-contrast palette, not a layout. */
-:is(.match-flow,.position-flow){
+.match-flow{
  --chart-you:#17385b;--chart-you-ink:#f4f9ff;--chart-you-soft:#bfd8f1;
  --chart-theirs:#4b3158;--chart-theirs-ink:#fff8ff;--chart-theirs-soft:#ebcfef;
  --chart-win:#174c3d;--chart-win-ink:#effff6;--chart-win-soft:#baead3;
@@ -379,30 +379,30 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .match-flow .exchange-lanes>.move-bubble,.match-flow .current-lanes>.move-bubble,.match-flow .recap-lanes>div{
  min-width:0;overflow-wrap:anywhere;padding:clamp(8px,2vw,14px);border:0;border-radius:12px;line-height:1.38
 }
-:is(.match-flow,.position-flow) .mine.move-bubble,:is(.match-flow,.position-flow) .recap-lanes>div:first-child{background:var(--chart-you);color:var(--chart-you-ink)}
-:is(.match-flow,.position-flow) .theirs.move-bubble,:is(.match-flow,.position-flow) .recap-lanes>div:last-child{background:var(--chart-theirs);color:var(--chart-theirs-ink)}
-:is(.match-flow,.position-flow) .won.move-bubble,:is(.match-flow,.position-flow) :is(.recap-success,.recap-final) .recap-lanes>div:last-child{
+.match-flow .mine.move-bubble,.match-flow .recap-lanes>div:first-child{background:var(--chart-you);color:var(--chart-you-ink)}
+.match-flow .theirs.move-bubble,.match-flow .recap-lanes>div:last-child{background:var(--chart-theirs);color:var(--chart-theirs-ink)}
+.match-flow .won.move-bubble,.match-flow :is(.recap-success,.recap-final) .recap-lanes>div:last-child{
  background:var(--chart-win);color:var(--chart-win-ink)
 }
-:is(.match-flow,.position-flow) :is(.mine.move-bubble,.recap-lanes>div:first-child) :is(.eyebrow,h3){color:var(--chart-you-soft)}
-:is(.match-flow,.position-flow) :is(.theirs.move-bubble,.recap-lanes>div:last-child) :is(.eyebrow,h3,.muted,.counter-heading,.response-source){color:var(--chart-theirs-soft)}
-:is(.match-flow,.position-flow) .won.move-bubble .eyebrow,:is(.match-flow,.position-flow) :is(.recap-success,.recap-final) .recap-lanes>div:last-child .eyebrow{color:var(--chart-win-soft)}
-:is(.match-flow,.position-flow) :is(.current-lanes,.position-suggestions,.leg-dilemmas) .turn-button,:is(.match-flow,.position-flow) .move-library-trigger{
+.match-flow :is(.mine.move-bubble,.recap-lanes>div:first-child) :is(.eyebrow,h3){color:var(--chart-you-soft)}
+.match-flow :is(.theirs.move-bubble,.recap-lanes>div:last-child) :is(.eyebrow,h3,.muted,.counter-heading,.response-source){color:var(--chart-theirs-soft)}
+.match-flow .won.move-bubble .eyebrow,.match-flow :is(.recap-success,.recap-final) .recap-lanes>div:last-child .eyebrow{color:var(--chart-win-soft)}
+.match-flow :is(.current-lanes,.position-suggestions,.leg-dilemmas) .turn-button,.match-flow .move-library-trigger{
  background:#22496f;color:var(--chart-you-ink);border-color:#527ba3
 }
-:is(.match-flow,.position-flow) :is(.current-lanes,.position-suggestions,.leg-dilemmas) .turn-button small{color:var(--chart-you-soft)}
-:is(.match-flow,.position-flow) .current-lanes .turn-button[aria-pressed=true]{
+.match-flow :is(.current-lanes,.position-suggestions,.leg-dilemmas) .turn-button small{color:var(--chart-you-soft)}
+.match-flow .current-lanes .turn-button[aria-pressed=true]{
  background:#d1e7ff;color:#142f4d;border-color:#d1e7ff;box-shadow:inset 3px 0 #276398
 }
-:is(.match-flow,.position-flow) .current-lanes .turn-button[aria-pressed=true] small{color:#294762}
-:is(.match-flow,.position-flow) .outcomes-lane .turn-button{background:#603d6a;color:var(--chart-theirs-ink);border-color:#9a73a7}
-:is(.match-flow,.position-flow) .outcomes-lane .turn-button :is(small,.counter-priority-label){color:var(--chart-theirs-soft)}
-:is(.match-flow,.position-flow) .current-lanes .success-button{background:#24624d;color:var(--chart-win-ink);border-color:#7abb9e}
-:is(.match-flow,.position-flow) .current-lanes .success-button small,:is(.match-flow,.position-flow) .success-branch h4{color:var(--chart-win-soft)}
-:is(.match-flow,.position-flow) .success-branch{background:var(--chart-win);color:var(--chart-win-ink);border-color:#79b49a}
-:is(.match-flow,.position-flow) .move-library :is(summary,.muted){color:var(--chart-you-soft)}
-:is(.match-flow,.position-flow) .move-library-trigger svg{color:currentColor}
-:is(.match-flow,.position-flow) .response-outcomes summary{color:var(--chart-theirs-ink)}
+.match-flow .current-lanes .turn-button[aria-pressed=true] small{color:#294762}
+.match-flow .outcomes-lane .turn-button{background:#603d6a;color:var(--chart-theirs-ink);border-color:#9a73a7}
+.match-flow .outcomes-lane .turn-button :is(small,.counter-priority-label){color:var(--chart-theirs-soft)}
+.match-flow .current-lanes .success-button{background:#24624d;color:var(--chart-win-ink);border-color:#7abb9e}
+.match-flow .current-lanes .success-button small,.match-flow .success-branch h4{color:var(--chart-win-soft)}
+.match-flow .success-branch{background:var(--chart-win);color:var(--chart-win-ink);border-color:#79b49a}
+.match-flow .move-library :is(summary,.muted){color:var(--chart-you-soft)}
+.match-flow .move-library-trigger svg{color:currentColor}
+.match-flow .response-outcomes summary{color:var(--chart-theirs-ink)}
 .match-flow .turn-to,.match-flow .recap-next{
  position:relative;display:table;max-width:100%;margin:17px auto 25px;padding:5px 9px;
  background:var(--chart-position);color:var(--chart-position-ink);text-align:center;overflow-wrap:anywhere
@@ -414,20 +414,8 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .match-flow :is(.turn-to,.recap-next)::before{bottom:100%;height:17px;border-left:2px solid var(--chart-arrow)}
 .match-flow :is(.turn-to,.recap-next)::after{top:100%;width:9px;height:20px;background:var(--chart-arrow);clip-path:polygon(39% 0,61% 0,61% 70%,100% 70%,50% 100%,0 70%,39% 70%)}
 .match-flow .current-turn .favorites-icon{margin-top:9px}
-/* Keep the position, paired lanes and next step inside one timeline card. */
-.position-flow .recap-lanes{gap:0}
-.position-flow :is(.recap-lanes>div,.move-bubble){
- min-width:0;overflow-wrap:anywhere;border:0;padding:clamp(7px,2vw,12px)
-}
-.position-flow .recap-lanes>div:first-child{border-radius:8px 0 0 8px}
-.position-flow .recap-lanes>div:last-child{border-radius:0 8px 8px 0}
-.position-flow :is(.turn-to,.recap-next,.turn-meta>b,.recap-position>span){
- background:var(--chart-position);color:var(--chart-position-ink)
-}
-.position-flow :is(.turn-to,.recap-next) :is(span,strong){color:inherit}
-
 @media(forced-colors:active){
- :is(.match-flow,.position-flow) :is(.move-bubble,.recap-lanes>div,.turn-to,.recap-next,.turn-meta>span,.recap-position>strong){outline:1px solid CanvasText}
+ .match-flow :is(.move-bubble,.recap-lanes>div,.turn-to,.recap-next,.turn-meta>span,.recap-position>strong){outline:1px solid CanvasText}
  .match-flow :is(.turn-to,.recap-next)::after{background:CanvasText;forced-color-adjust:none}
 }
 
@@ -444,7 +432,7 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .follow-up-fields>button{margin-top:8px}
 .selected-follow-up{padding:8px;border-radius:8px;background:var(--secondary-surface);color:var(--ink);overflow-wrap:anywhere}
 .selected-follow-up small{display:block}
-:is(.match-flow,.position-flow) .selected-follow-up{background:#d1e7ff;color:#142f4d}
+.match-flow .selected-follow-up{background:#d1e7ff;color:#142f4d}
 
 /* The star is its own target: it never selects the move or ends the plan. */
 .star-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:3px;align-items:stretch;min-width:0}
@@ -455,3 +443,12 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
  .current-lanes .star-row{grid-template-columns:minmax(0,1fr);gap:0}
  .current-lanes .star-row>.quick-star{justify-self:end;margin-top:2px}
 }
+
+/* The position picker stays visible while drill details stay compact. */
+.position-controls-top{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.position-controls-top .input{flex:1 1 220px;min-width:0}
+.position-controls-top button{min-height:44px}
+#position-drills{border-top:1px solid var(--line);margin-top:10px;padding-top:2px}
+#position-drills:not([open])>summary{padding-bottom:0;min-height:35px}
+#position-drills details{border-top:1px solid var(--line)}
+#position-drills .plan-grid .card{margin-bottom:0}

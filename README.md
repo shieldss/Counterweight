@@ -17,7 +17,7 @@ In GitHub repository Settings → Pages choose **Deploy from a branch**, then **
 
 ## Starting positions
 
-Choose **Positions** or set the starting position on **Matchup**. The library covers neutral starts, guard families, pins, turtle, front headlock, and leg entanglements from the relevant perspectives. Every position includes an objective, a defensive priority, a drill, and links to the positions that can follow. The original personalized flow remains under **A-game flow**. Position drill logs are stored alongside, but counted separately from, the original matchup cue rounds. Existing backups still import.
+On **Matchup**, choose a **Starting position**, then open **Drills & position notes** to see the drill and related positions for your current step. Switching starts leaves other timelines saved. On first launch, choose **Practice without opponent details** if you only want to work a position. The library covers neutral starts, guard families, pins, turtle, front headlock, and leg entanglements from the relevant perspectives. Every position includes an objective, a defensive priority, a drill, and links to the positions that can follow. The original personalized flow remains under **A-game flow**. Position drill logs are stored alongside, but counted separately from, the original matchup cue rounds. Existing backups still import.
 
 Open the **Settings gear** in the top-right corner for My Game, backups, and the installed version. **Check for updates** installs a published app update and reloads without touching local data. The first release with this control may require closing other Counterweight tabs and reopening online once. For every future release, bump the version in `docs/data.mjs` and the shell cache version in `docs/sw.js` together, and add new offline assets to the shell list.
 
@@ -53,7 +53,7 @@ A completed timeline becomes a rehearsal recap. **Share recap** opens native fil
 
 The left-side rewind arrow on a completed exchange restarts at that exchange. The arrow on the current exchange goes back one step. Both preview the restart without changing the saved path until you select a new outcome.
 
-**Positions** uses the shared rehearsal timeline and offers named next moves ranked by whether their plausible successful landings lead to a submission position. You still select the observed outcome. Under **Settings → Submissions**, add your own named finishes and link each to a position. They appear next to the built-in finishes wherever that position is reached. Editing or removing a saved submission does not rename or erase old completed plans.
+**Matchup** offers suggested next moves ranked by whether their plausible successful landings lead to a submission position. You still select the observed outcome. Under **Settings → Submissions**, add your own named finishes and link each to a position. They appear next to the built-in finishes wherever that position is reached. Editing or removing a saved submission does not rename or erase old completed plans.
 
 Recap images are fixed **1080 × 1350 (4:5 portrait)** for feed posts. Long timelines split into ordered slides with a continuous numbered path. Use the slide arrows to preview or save each PNG; native file sharing can send the whole set together.
 
