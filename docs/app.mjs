@@ -62,9 +62,16 @@ function options(obj,current){return Object.entries(obj).map(([id,v])=>`<option 
 function field(label,name,items,hint=''){return `<label class="input">${label}<select data-pick="${name}">${items}</select>${hint?'<span>'+hint+'</span>':''}</label>`;}
 function weightText(){const a=Number(state.myWeight),b=Number(state.theirWeight);return a>0&&b>0?`<p class="small muted space">Entered weights: ${html(a)} lb vs. ${html(b)} lb · ${html(Math.round(Math.abs(a-b)*10)/10)} lb difference. The matchup uses your selection above.</p>`:'';}
 function card(k){const c=cues[k];return `<article class="card cue-card ${k}"><span class="eyebrow">${c.number} / ${c.position} · ${c.status}</span><h3>${c.title}</h3><ul>${c.lines.map(l=>`<li>${l}</li>`).join('')}</ul></article>`;}
-let editorPosition=state.position, flowStart=state.position, draft=null;
+let editorPosition=state.position, flowStart=state.position, draft=null, restart=null;
 const planStart=()=>state.view==='flow'?flowStart:state.position;
-const planSteps=()=>state.timelines[planStart()]??[];
+const fullPlanSteps=()=>state.timelines[planStart()]??[];
+const activeRestart=()=>restart?.start===planStart()?restart:null;
+const planSteps=()=>activeRestart()?fullPlanSteps().slice(0,restart.index):fullPlanSteps();
+function restartAt(index){
+ const steps=fullPlanSteps();
+ if(!Number.isInteger(index)||index<0||index>=steps.length)return;
+ restart={start:planStart(),index};draft=null;render();$('#turn-heading')?.focus();
+}
 const avatar=(side,label)=>`<span class="player ${side}"><svg class="avatar" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 6.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM7 25a9 7 0 0 1 18 0v1H7Z"/></svg><span>${label}</span></span>`;
 function exchange(step,index){
  const reaction=savedResponse(step), won=step.responseId?.startsWith('success');
@@ -75,15 +82,21 @@ function libraryMoves(id){
  return intentions.flatMap(intent=>(positionCatalog[id]?.[intent]??[]).map(([group,moves])=>({intent,group,moves})));
 }
 function timeline(w=null){
- const start=planStart(), steps=planSteps(), current=currentPosition(start,steps);
+ const start=planStart(), steps=planSteps(), current=currentPosition(start,steps), full=fullPlanSteps(), rewinding=activeRestart();
  const pending=draft?.start===start&&draft.from===current?draft:null;
  const responses=pending?responseChoices(current,pending,state.selected):null;
  const responseButton=(r,success=false)=>`<button type="button" class="turn-button ${success?'success-button':''}" data-plan-reaction="${html(r.id)}">${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
  const research=responses?.counters[0]?.source;
  const options=moveOptions(current,state.aGame);
- return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div>${pending||steps.length?'<button class="soft" data-action="timeline-undo">Undo</button>':''}</div>
+ return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div></div>
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
  <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
+ ${full.length||pending?`<div class="timeline-controls">
+ ${full.length?`<button class="soft" data-action="timeline-back"${steps.length===0?' disabled':''}>← Back one step</button>
+ <label class="input">Restart from step<select data-restart-step><option value="">Choose an exchange…</option>${full.map((step,index)=>`<option value="${index}"${selected(rewinding?.index===index)}>${index+1}. ${html(positionLabel(step.from))}</option>`).join('')}</select></label>`:''}
+ ${!full.length&&pending?'<button class="soft" data-action="timeline-cancel-move">Cancel move</button>':''}
+ </div>`:''}
+ ${rewinding?`<div class="restart-notice"><p role="status"><strong>Restarting at step ${rewinding.index+1}.</strong> Your original path stays saved until you choose a new outcome here.</p><button type="button" class="subtle" data-action="timeline-cancel-restart">Keep original path</button></div>`:''}
  <div class="timeline-track">
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
  <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
@@ -99,9 +112,13 @@ function timeline(w=null){
  <details class="response-outcomes"><summary>Other position outcomes</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(r=>responseButton(r)).join('')}</div></details>`:'<p class="small muted">Choose your move to see successful landings and possible counters.</p>'}</div></div>`}
  <button type="button" class="subtle space" data-edit-plan="${current}">Edit favorites for this position</button></div></div></section>`;
 }
-function storeTimeline(start,steps){
+function storeTimeline(start,steps,expected=null){
  let latest=state.timelines;
- try{const saved=readSetup(localStorage,SETUP_KEY);if(Object.hasOwn(saved,'timelines'))latest=sanitizeTimelines(saved.timelines);}catch{}
+ try{const saved=readSetup(localStorage,SETUP_KEY);if(Object.hasOwn(saved,'timelines'))latest=sanitizeTimelines(saved.timelines);}
+ catch{if(expected){notice('Could not read the saved plan. No exchanges were replaced.');return false;}}
+ if(expected&&JSON.stringify(latest[start]??[])!==JSON.stringify(expected)){
+  state.timelines=latest;restart=null;draft=null;render();$('#turn-heading')?.focus();notice('The plan changed in another window. Choose a restart point again.');return false;
+ }
  const timelines={...latest,[start]:steps};
  if(!persist({timelines}))return false;
  state.timelines=timelines;
@@ -274,7 +291,7 @@ function commitReaction(chosen){
  const step={from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen};
  const manual=chosen.startsWith('success-manual:')&&!choices.successes.length&&savedResponse(step);
  const valid=chosen==='position:stay'||manual||[...choices.successes,...choices.counters,...choices.outcomes].some(x=>x.id===chosen);
- if(valid&&storeTimeline(start,[...steps,step])){draft=null;render();$('#turn-heading')?.focus();}
+ if(valid&&storeTimeline(start,[...steps,step],activeRestart()?fullPlanSteps():null)){restart=null;draft=null;render();$('#turn-heading')?.focus();}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -298,10 +315,9 @@ document.addEventListener('click',e=>{
   }
   flowStart=editorPosition;draft=null;goto('flow',false);$('#timeline-heading')?.focus();break;
  }
- case 'timeline-undo':{
-  if(draft?.start===planStart())draft=null;else if(!storeTimeline(planStart(),planSteps().slice(0,-1)))break;
-  render();$('#turn-heading')?.focus();break;
- }
+ case 'timeline-back':restartAt(planSteps().length-1);break;
+ case 'timeline-cancel-move':draft=null;render();$('#turn-heading')?.focus();break;
+ case 'timeline-cancel-restart':restart=null;draft=null;render();$('#turn-heading')?.focus();break;
  case 'position-back':{const previous=positionTrail.pop();if(previous){positionNode=previous;render();$('#position-title')?.focus();}break;}
  case 'swap':{[state.my,state.them]=[state.them,state.my];[state.myWeight,state.theirWeight]=[state.theirWeight,state.myWeight];state.weight=reverseWeight[state.weight]??'unknown';state.selected=[];state.opponentStyle='';const {my,them,myWeight,theirWeight,weight,selected,opponentStyle}=state;persist({my,them,myWeight,theirWeight,weight,selected,opponentStyle});refreshFocus('[data-action=swap]');notice('Sides swapped; choose cues for the new opponent.');break;}
  case 'no-cues': update('selected',[]);refreshFocus('[data-action=no-cues]');break;
@@ -322,6 +338,7 @@ document.addEventListener('click',e=>{
 });
 content.addEventListener('change',async e=>{
  const t=e.target, k=t.dataset.pick;
+ if(t.matches('[data-restart-step]')){if(t.value!=='')restartAt(Number(t.value));return;}
  if(t.matches('[data-success-landing]')){const b=$('[data-action="confirm-landing"]');if(b)b.disabled=!positionFor(t.value);return;}
  if(t.matches('[data-library-move]')){
   const start=planStart(),from=currentPosition(start,planSteps());
@@ -356,10 +373,10 @@ content.addEventListener('change',async e=>{
  }
  if(k==='editorPosition'||k==='flowStart'){
   if(!positionFor(t.value))return;
-  if(k==='editorPosition'){editorPosition=t.value;savedEditorPosition='';}else {flowStart=t.value;draft=null;}
+  if(k==='editorPosition'){editorPosition=t.value;savedEditorPosition='';}else {flowStart=t.value;draft=null;restart=null;}
   refreshFocus('[data-pick="'+k+'"]');return;
  }
- if(k){if(k==='position'){draft=null;positionTrail=[];pickPosition(t.value);positionNode=state.position;}else update(k,t.value);refreshFocus('[data-pick="'+k+'"]');return;}
+ if(k){if(k==='position'){draft=null;restart=null;positionTrail=[];pickPosition(t.value);positionNode=state.position;}else update(k,t.value);refreshFocus('[data-pick="'+k+'"]');return;}
  if(t.id==='useMyGame'){update('useMyGame',t.checked);return;}
  if(t.id==='importfile'){
   const f=t.files?.[0];if(!f)return;
@@ -392,7 +409,7 @@ content.addEventListener('change',async e=>{
     if(imported.length)notice('Rounds imported, but the saved setup could not be restored.');
     return;
    }
-   Object.assign(state,next);draft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
+   Object.assign(state,next);draft=null;restart=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
   }catch{notice('That file is not a valid Counterweight backup.');}finally{t.value='';}
  }
 });

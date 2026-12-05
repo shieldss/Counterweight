@@ -157,3 +157,10 @@
  .mast .brand img{width:32px;height:32px}
  .mast .badge{padding-inline:6px}
 }
+
+.timeline-controls{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:12px}
+.timeline-controls .input{flex:1 1 155px}
+.timeline-controls button,.restart-notice button{min-height:44px}
+.timeline-controls button:disabled{opacity:.5;cursor:default}
+.restart-notice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 10px;margin-bottom:12px;border:1px solid #77895c;border-radius:10px;background:#25352e;font-size:.84rem}
+.restart-notice p{flex:1 1 170px}
