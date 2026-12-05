@@ -1,9 +1,12 @@
-const CACHE='counterweight-shell-v1.1.0';
+const CACHE='counterweight-shell-v1.2.0';
 const scope=new URL(self.registration.scope);
 const root=new URL('./',scope);
-const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
+const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
 const assets=new Set(shell.map(file=>new URL(file,scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(shell.map(url=>new Request(new URL(url,scope),{cache:'reload'})));})));
+self.addEventListener('message',event=>{
+ if(event.data?.type==='COUNTERWEIGHT_ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
+});
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await Promise.all((await caches.keys()).filter(k=>k.startsWith('counterweight-shell-')&&k!==CACHE).map(k=>caches.delete(k)));
  await self.clients.claim();

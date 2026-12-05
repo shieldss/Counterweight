@@ -5,23 +5,30 @@ import vm from 'node:vm';
 test('service worker precaches and reopens under the GitHub project subpath offline',async()=>{
  const origin='https://shieldss.github.io/Counterweight/';
  const events={}, map=new Map(), deleted=[];
- let offline=false, claimed=false;
+ let offline=false, claimed=false, skipped=false;
  const api={URL,Request,Response,
-  self:{registration:{scope:origin},clients:{claim(){claimed=true;}},addEventListener:(k,v)=>events[k]=v},
+  self:{registration:{scope:origin},skipWaiting:async()=>{skipped=true;},clients:{claim(){claimed=true;}},addEventListener:(k,v)=>events[k]=v},
   caches:{keys:async()=>['unrelated','counterweight-shell-old'],delete:async k=>deleted.push(k),
    open:async()=>({addAll:async a=>a.forEach(r=>map.set(r.url,new Response(r.url))),match:async k=>map.get(k)})},
   fetch:async request=>{if(offline)throw Error('offline');return new Response(request.url);}
  };
  vm.runInNewContext(readFileSync('docs/sw.js','utf8'),api);
  let p;await events.install({waitUntil:x=>p=x});await p;
+ assert.equal(skipped,false);
+ events.message({data:{type:'OTHER'},waitUntil:x=>p=x});
+ assert.equal(skipped,false);
+ events.message({data:{type:'COUNTERWEIGHT_ACTIVATE_UPDATE'},waitUntil:x=>p=x});
+ await p;
+ assert.equal(skipped,true);
  await events.activate({waitUntil:x=>p=x});await p;
  offline=true;
  assert.equal(claimed,true);assert.deepEqual(deleted,['counterweight-shell-old']);
- assert.equal(map.size,11);
+ assert.equal(map.size,12);
  const get=async(path,mode)=>{p=undefined;events.fetch({request:{url:new URL(path,origin).href,method:'GET',mode},respondWith:x=>p=x});return p;};
  const nav=await get('./?tracking=1','navigate');assert.equal(await nav.text(),origin);
  const js=await get('./app.mjs','cors');assert.equal(await js.text(),origin+'app.mjs');
  assert.equal(await (await get('./positions.mjs','cors')).text(),origin+'positions.mjs');
+ assert.equal(await (await get('./updates.mjs','cors')).text(),origin+'updates.mjs');
  assert.equal(await get('https://other.example/','cors'),undefined);
  assert.equal(await get('/Other/app.mjs','cors'),undefined);
 });
