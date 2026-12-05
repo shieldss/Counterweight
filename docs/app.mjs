@@ -1,3 +1,4 @@
+import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
 import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,reactionOptions,currentPosition,sanitizeTimelines} from './planner.mjs';
 import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
@@ -96,14 +97,24 @@ function storeTimeline(start,steps){
 function favoriteSelect(intent,id){
  const saved=state.aGame[id]?.[intent]??'';
  const suggested=positionMoves(id)[intent];
- const choices=[...new Set([suggested,...String(state.moves||'').split(/[,\n]/).map(cleanMove).filter(Boolean)])];
- const custom=!!saved&&!choices.includes(saved);
- return `<div><label class="input">Favorite ${intent} move<select name="${intent}" data-favorite-select><option value="">Use suggested move</option>${choices.map(x=>`<option value="move:${html(x)}"${selected(saved===x)}>${html(x)}</option>`).join('')}<option value="__custom"${selected(custom)}>Enter a custom move…</option></select></label><label class="input space" ${custom?'':'hidden'}>Custom ${intent} move<input name="${intent}Custom" maxlength="80" value="${custom?html(saved):''}" ${custom?'required':'disabled'}></label></div>`;
+ const sourced=positionCatalog[id]?.[intent]??[];
+ const personal=String(state.moves||'').split(/[,\n]/).map(cleanMove).filter(Boolean);
+ const groups=[['Starter option',[suggested]],...sourced,['From My Game',personal]];
+ // Keep the exact saved label selectable if a catalog spelling differs.
+ const seen=new Set();
+ const grouped=groups.map(([name,entries])=>[name,entries.filter(x=>{
+  if(!x||seen.has(x))return false;
+  seen.add(x);return true;
+ })]);
+ const custom=!!saved&&!seen.has(saved);
+ const markup=grouped.filter(([,entries])=>entries.length).map(([name,entries])=>`<optgroup label="${html(name)}">${entries.map(x=>`<option value="move:${html(x)}"${selected(saved===x)}>${html(x)}</option>`).join('')}</optgroup>`).join('');
+ return `<div><label class="input">Favorite ${intent} move<select name="${intent}" data-favorite-select><option value="">Use suggested move</option>${markup}<option value="__custom"${selected(custom)}>Enter a custom move…</option></select></label><label class="input space" ${custom?'':'hidden'}>Custom ${intent} move<input name="${intent}Custom" maxlength="80" value="${custom?html(saved):''}" ${custom?'required':'disabled'}></label></div>`;
 }
 function aGameEditor(){
- return `<section class="card" id="agame-editor"><h2 id="editor-heading" tabindex="-1">My A-game</h2><p class="muted space">Save separate offense and defense favorites for each starting position and side. Your favorites show up in A-game flow and Matchup. Leave a slot blank to use the suggested move.</p>
+ const refs=(positionCatalog[editorPosition]?.refs??[]).map(id=>catalogSources[id]);
+ return `<section class="card" id="agame-editor"><h2 id="editor-heading" tabindex="-1">My A-game</h2><p class="muted space">Save separate offense and defense favorites for each starting position and side. Your favorites show up in A-game flow and Matchup. Pick from ${catalogChoiceCount} options across the library or enter your own.</p>
  <div class="space">${field('Position to edit','editorPosition',positionOptions(editorPosition))}</div><form id="agame-form" class="space"><div class="layout favorite-fields">${intentions.map(x=>favoriteSelect(x,editorPosition)).join('')}</div><div class="actions"><button class="primary" type="submit">Save position favorites</button></div></form>
- <p class="small muted">${Object.keys(state.aGame).length} of ${positions.length} position slots customized.</p></section>`;
+ <p class="small muted">${Object.keys(state.aGame).length} of ${positions.length} position slots customized.</p><details class="space"><summary>References for ${html(positionLabel(editorPosition))}</summary><p class="muted small">Sources cover the positional families and terminology. The menu groups are rehearsal options, not rankings or ruleset advice.</p><ul class="detail-list">${refs.map(([name,url])=>`<li><a href="${html(url)}" target="_blank" rel="noopener noreferrer">${html(name)}</a></li>`).join('')}</ul></details></section>`;
 }
 
 function matchup(){

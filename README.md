@@ -24,3 +24,5 @@ Open **Settings** for My Game, backups, and the installed version. **Check for u
 Round entries are appended separately from navigation and setup. Multiple windows in the same browser storage can save rounds without replacing one another’s history. This is local storage, not cross-device sync.
 
 In **Settings → My A-game**, pick one of the 34 positions and save offense and defense favorites from a suggestion, your own move list, or a custom name. **Matchup** and **A-game flow** share a local rehearsal timeline for each starting position. Select a move, then a possible reaction to follow; **Undo** revises the last choice. These are practice scenarios, not predictions, and never add rounds to the Round log. Favorites and completed exchanges are included in the JSON backup.
+
+The offline A-game catalog offers 645 role-specific choices across all 34 starting perspectives. The editor groups variants, controls, entries, transitions, escapes, and resets by offense and defense, with references for the selected position. Repeated options in different positions reflect distinct starting contexts. Saved custom choices and existing plans are unchanged.
