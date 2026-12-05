@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {match,builds,cues,game,weights,reverseWeight,summarize,version} from '../docs/data.mjs';
+import {match,builds,cues,weights,reverseWeight,summarize,version} from '../docs/data.mjs';
 test('all 36 ordered pairs have an offense and defensive priority',()=>{
  const distinct=new Set();
  for(const [a] of builds)for(const [b] of builds){
@@ -16,12 +16,6 @@ test('all 36 ordered pairs have an offense and defensive priority',()=>{
 test('relative weight is separate and swapping is reversible',()=>{
  for(const k of Object.keys(weights))assert.equal(reverseWeight[reverseWeight[k]],k);
  assert.equal(reverseWeight.lighter,'heavier');
-});
-test('every route leads to a real position and both paths reach side control',()=>{
- const ids=new Set(game.map(x=>x.id));assert.equal(ids.size,game.length);
- for(const n of game)for(const [_,id] of n.routes)assert.ok(ids.has(id),id);
- assert.ok(game.find(n=>n.id==='top').routes.some(x=>x[1]==='side'));
- assert.ok(game.find(n=>n.id==='lockdown').routes.some(x=>x[1]==='side'));
 });
 test('denied attempts do not inflate response rates',()=>{
  const result=summarize([

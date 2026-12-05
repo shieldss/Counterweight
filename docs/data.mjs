@@ -1,4 +1,4 @@
-export const version = '1.17.0';
+export const version = '1.17.1';
 export const builds = [
  ['compact-light','Compact / light','Shorter reach · lighter frame'],
  ['compact-heavy','Compact / heavy','Shorter reach · heavier frame'],
@@ -80,17 +80,6 @@ export function match(my,them) {
 }
 export const reverseWeight = {lighter:'heavier',heavier:'lighter',same:'same',unknown:'unknown'};
 export const statuses = {notSeen:'Cue didn’t come up',skipped:'Saw it, didn’t try the response',tried:'Tried a response'};
-export const game = [
- {id:'seated', title:'Seated start', note:'Hand fight and win head position. Look for a foot between their legs and an underhook.', routes:[['Can draw them in and catch the leg','lockdown'],['Get to bottom half but the target foot plants','butterfly']]},
- {id:'lockdown', title:'Lockdown → electric double unders', note:'Electric chair is the primary finish. If they reach for a guillotine before it is secured, the familiar Plan B sweep leads to side control. If the choke is secured, defend or tap rather than forcing the sweep.',routes:[['Plan B sweep lands on top','side'],['Foot plants before lockdown is established','butterfly']]},
- {id:'bottom', title:'Bottom half', note:'If you can capture the leg, enter lockdown. If they plant the foot you need, switch rather than chasing it.',routes:[['Leg available','lockdown'],['Target foot planted','butterfly']]},
- {id:'butterfly', title:'Half butterfly · in testing', note:'Pressure forward and no hand post: test the hook sweep. Hips back with room to sit up: test the wrestle-up. If flat, re-angle or reset.',routes:[['Come up in top half','top'],['Recover bottom half','bottom']]},
- {id:'top', title:'Top half → weave pass',note:'Keep the weave pass. Track clearing their legs separately from settling the position.',routes:[['Cleared their legs','side']]},
- {id:'side', title:'Side control', note:'Settle first. If strong frames come in early, circle only if you still have contact and the path is open. If their knee is back inside, reset.',routes:[['Knee enters the near armpit','scarf'],['Knee blocked, far armpit accessible','pillow'],['Neither entry, or an early frame with an open path','north'],['Knee back inside','top']]},
- {id:'scarf', title:'Scarf hold',note:'Settle with pressure. Hug: kimura if available. Arm comes forward after the grip breaks: leg Americana. If rolled with the grip intact and they post, the bottom Americana is a recovery option, not the goal.', routes:[['Release and recover if the grip is lost','bottom']]},
- {id:'pillow',title:'Pillow scarf',note:'The alternate scarf entry when the knee is blocked. If their free arm comes up to defend, look for your Americana. Otherwise retain the position.',routes:[['Back to side control','side']]},
- {id:'north',title:'North–south',note:'A framing arm you can secure is your scorpion death lock branch. No frame and head available: north–south choke. Neither: hold and reassess. Use only finishes allowed by your gym or competition rules.',routes:[['Return to side control','side']]}
-];
 export function summarize(entries, key) {
  const filtered=entries.filter(e=>e.cue===key);
  const reached=filtered.filter(e=>e.status!=='notSeen');
