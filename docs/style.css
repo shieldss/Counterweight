@@ -26,6 +26,8 @@
 .turn-button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
 .turn-button small{display:block;color:var(--muted);font-weight:600;font-size:.74rem}
 .current-turn h3+ p{margin-top:8px}
+.current-lanes .mine h3{color:var(--lime)}
+.current-lanes .theirs h3{color:var(--blue)}
 @media(max-width:490px){.lanes{gap:6px}.move-bubble{padding:7px}.current-turn h3{font-size:.94rem}.turn-button{padding:6px;font-size:.86rem}.favorite-fields{grid-template-columns:1fr}}
 .height-fields{border:0;margin:0;padding:0;min-inline-size:0}
 .height-fields legend{font-size:.9rem;font-weight:750;padding:0;margin-bottom:5px}
@@ -115,7 +117,14 @@
 .move-library summary{font-size:.84rem;color:var(--lime)}
 #timeline-heading,#turn-heading,#reaction-heading{scroll-margin-top:14px}
 @media(max-width:560px){
- .current-lanes{grid-template-columns:1fr}
+ .timeline-track{padding-inline-start:8px}
+ .timeline-turn{padding:8px}
+ .timeline-turn::before{left:-13px}
+ .current-lanes{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:6px}
+ .current-lanes .move-bubble{padding:6px}
+ .current-lanes .success-branch{padding:4px;min-width:0}
+ .current-lanes .input select{padding:6px 4px}
+ .current-lanes h3{font-size:.9rem}
  .exchange-lanes .eyebrow{letter-spacing:.06em;font-size:.66rem}
  .exchange-lanes b{font-size:.84rem}
 }
