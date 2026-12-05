@@ -1,5 +1,5 @@
 import {suggestedRoutes} from './position-recommendations.mjs';
-import {makeRecap,recapImage} from './recap.mjs';
+import {makeRecap,layoutRecap,paintRecapSlide,slideBlob} from './recap.mjs';
 import {isRussianTie} from './russian-tie.mjs';
 import {themeStyles,themeModes,suggestions,sanitizeAppearance,appearanceTokens} from './appearance.mjs';
 import {cleanSubmissionName,sanitizeCustomSubmissions,submissionOptions} from './submissions.mjs';
@@ -116,8 +116,15 @@ function completedTimeline(recap,steps){
  <div id="turn-heading" tabindex="-1" class="recap-title"><span class="recap-pill">✓ PLANNED FINISH</span><h3>${html(recap.finish)}</h3><p>${html(recap.finishPosition)}</p></div>
  <div class="recap-meta"><div><span class="eyebrow">STARTING POSITION</span><b>${html(recap.start)}</b></div><div><span class="eyebrow">EXCHANGES</span><b>${String(count).padStart(2,'0')}</b></div></div>
  </header>
- <div class="recap-body"><div class="recap-path-head"><h3>The path</h3><div class="recap-share">
+ <div class="recap-body">
+ <div class="recap-path-head"><h3>Share preview <span class="small muted">· 4:5 portrait</span></h3><div class="recap-share">
  <button type="button" class="primary" data-action="share-recap">Share recap</button><button type="button" class="soft" data-action="save-recap">Save PNG</button></div></div>
+ <figure class="recap-preview"><canvas data-recap-preview width="1080" height="1350" role="img" aria-label="Rehearsal recap slide"></canvas><figcaption class="recap-page-controls">
+ <button type="button" class="soft" data-action="recap-previous" aria-label="Previous slide" disabled>←</button>
+ <span class="small muted" id="recap-page-label" aria-live="polite">Slide 1 of 1</span>
+ <button type="button" class="soft" data-action="recap-next" aria-label="Next slide" disabled>→</button>
+ </figcaption></figure>
+ <h3 class="recap-path-heading">Follow the path</h3>
  <ol class="recap-path" aria-label="Planned exchanges">${recap.exchanges.map((row,i)=>`<li class="recap-exchange ${row.terminal?'recap-final':''}">
  <div class="recap-position">${rewindIcon(i)}<span aria-hidden="true">${String(i+1).padStart(2,'0')}</span><strong>${html(row.position)}</strong></div>
  <div class="recap-lanes"><div><span class="eyebrow">Your move</span><b>${html(row.move)}</b>${row.aGame?aGameBadge:''}</div><div><span class="eyebrow">${html(row.outcome)}</span><b>${html(row.response)}</b></div></div>
@@ -340,7 +347,7 @@ function saveAppearance(patch,selector){
  if(persist({appearance}))state.appearance=appearance;
  paintAppearance();refreshAppearanceCard(selector);
 }
-systemTheme.addEventListener('change',()=>paintAppearance());
+systemTheme.addEventListener('change',()=>{paintAppearance();refreshRecapPreview();});
 let submissionEditId='',submissionEditorPosition=state.position;
 function submissionSettings(){
  const editing=state.customSubmissions.find(s=>s.id===submissionEditId);
@@ -379,7 +386,7 @@ function settings(){
  <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
  <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`;
 }
-function render(){const wasOpen=$('#matchup-details')?.open;$('.hero').classList.toggle('hero-sr-only',state.view==='matchup');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;}
+function render(){const wasOpen=$('#matchup-details')?.open;$('.hero').classList.toggle('hero-sr-only',state.view==='matchup');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;refreshRecapPreview();}
 function radio(name,value,label,chosen){return `<label class="option"><input type="radio" name="${name}" value="${html(value)}"${checked(chosen===value)}>${html(label)}</label>`;}
 function renderLog(k,status='',response='',outcome=''){
  const c=cues[k];
@@ -446,26 +453,68 @@ clearTimelineDialog.addEventListener('close',()=>{
  draft=null;restart=null;render();$('#turn-heading')?.focus();
  notice('Timeline cleared. Matchup settings kept.');
 });
-let exportingRecap=false;
-function downloadRecap(blob){
+let exportingRecap=false, recapPage=0, recapSignature='', activeSlidePlan=null;
+function refreshRecapPreview(){
+ const canvas=$('[data-recap-preview]');
+ if(!canvas){activeSlidePlan=null;return;}
+ const recap=makeRecap(planStart(),planSteps(),state.aGame);
+ if(!recap)return;
+ const signature=JSON.stringify(recap);
+ if(signature!==recapSignature){recapSignature=signature;recapPage=0;}
+ const pages=layoutRecap(recap,canvas), {tokens}=appearanceTokens(state.appearance,systemTheme.matches);
+ if(!pages.length)return;
+ recapPage=Math.min(recapPage,pages.length-1);
+ activeSlidePlan={recap,pages,tokens};
+ updateRecapPreview();
+}
+function updateRecapPreview(){
+ if(!activeSlidePlan)return;
+ const {recap,pages,tokens}=activeSlidePlan, canvas=$('[data-recap-preview]');
+ if(!canvas)return;
+ paintRecapSlide(recap,pages,recapPage,tokens,canvas);
+ const rows=pages[recapPage],first=rows[0].index+1,last=rows.at(-1).index+1;
+ canvas.setAttribute('aria-label',`Rehearsal recap slide ${recapPage+1} of ${pages.length}: ${first===last?'step '+first:`steps ${first} to ${last}`}. Full text follows.`);
+ $('#recap-page-label').textContent=`Slide ${recapPage+1} of ${pages.length}`;
+ $('[data-action="recap-previous"]').disabled=recapPage===0;
+ $('[data-action="recap-next"]').disabled=recapPage===pages.length-1;
+ $('[data-action="save-recap"]').textContent=pages.length>1?'Save this slide':'Save PNG';
+ $('[data-action="share-recap"]').textContent=pages.length>1?'Share slides':'Share recap';
+}
+function moveRecapPage(offset){
+ if(!activeSlidePlan)return;
+ const next=recapPage+offset;
+ if(next>=0&&next<activeSlidePlan.pages.length){recapPage=next;updateRecapPreview();}
+}
+function slideFilename(index,count){
+ return 'counterweight-rehearsal-recap'+(count>1?'-'+String(index+1).padStart(2,'0'):'')+'.png';
+}
+function downloadRecap(blob,filename){
  const url=URL.createObjectURL(blob), link=document.createElement('a');
- link.href=url;link.download='counterweight-rehearsal-recap.png';
+ link.href=url;link.download=filename;
  document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function exportRecap(useShare){
- const recap=makeRecap(planStart(),planSteps(),state.aGame);
- if(!recap||exportingRecap)return;
+ if(!activeSlidePlan||exportingRecap)return;
  exportingRecap=true;
+ const {recap,pages,tokens}=activeSlidePlan, selectedPage=recapPage;
+ const canvas=document.createElement('canvas');
+ const makeSlide=async index=>{
+  if(!paintRecapSlide(recap,pages,index,tokens,canvas))throw Error('Slide unavailable');
+  return new File([await slideBlob(canvas)],slideFilename(index,pages.length),{type:'image/png'});
+ };
  try{
-  const {tokens}=appearanceTokens(state.appearance,systemTheme.matches);
-  const png=await recapImage(recap,tokens,document.createElement('canvas'));
-  const file=new File([png],'counterweight-rehearsal-recap.png',{type:'image/png'});
-  if(useShare&&navigator.share&&navigator.canShare?.({files:[file]})){
-   try{await navigator.share({title:'Counterweight rehearsal recap',files:[file]});return;}
-   catch(error){if(error?.name==='AbortError')return;}
+  const selected=await makeSlide(selectedPage);
+  if(useShare&&navigator.share&&navigator.canShare?.({files:[selected]})){
+   const files=[];
+   for(let i=0;i<pages.length;i++)files.push(i===selectedPage?selected:await makeSlide(i));
+   if(navigator.canShare({files})){
+    try{await navigator.share({title:'Counterweight rehearsal recap',files});return;}
+    catch(error){if(error?.name==='AbortError')return;}
+   }
   }
-  downloadRecap(png);notice('Recap image ready to share.');
+  downloadRecap(selected,selected.name);
+  notice(pages.length>1?'Slide '+(selectedPage+1)+' saved. Use the arrows to save other slides.':'Recap image ready to share.');
  }catch{notice('Could not create the recap image. Try again.');}
  finally{exportingRecap=false;}
 }
@@ -532,6 +581,8 @@ document.addEventListener('click',e=>{
   }
   flowStart=editorPosition;draft=null;goto('flow',false);$('#timeline-heading')?.focus();break;
  }
+ case 'recap-previous':moveRecapPage(-1);break;
+ case 'recap-next':moveRecapPage(1);break;
  case 'share-recap':void exportRecap(true);break;
  case 'save-recap':void exportRecap(false);break;
  case 'timeline-clear':askClearTimeline();break;

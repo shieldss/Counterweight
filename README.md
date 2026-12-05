@@ -54,3 +54,5 @@ A completed timeline becomes a rehearsal recap. **Share recap** opens native fil
 The left-side rewind arrow on a completed exchange restarts at that exchange. The arrow on the current exchange goes back one step. Both preview the restart without changing the saved path until you select a new outcome.
 
 **Positions** uses the shared rehearsal timeline and offers named next moves ranked by whether their plausible successful landings lead to a submission position. You still select the observed outcome. Under **Settings → Submissions**, add your own named finishes and link each to a position. They appear next to the built-in finishes wherever that position is reached. Editing or removing a saved submission does not rename or erase old completed plans.
+
+Recap images are fixed **1080 × 1350 (4:5 portrait)** for feed posts. Long timelines split into ordered slides with a continuous numbered path. Use the slide arrows to preview or save each PNG; native file sharing can send the whole set together.

@@ -37,74 +37,132 @@ function linesFor(ctx,input,max){
  return lines;
 }
 
-// Draw directly to a local canvas so the complete recap renders offline and
-// cannot accidentally capture settings or unrelated content from the page.
-export function recapImage(recap,tokens,canvas){
- const ctx=canvas.getContext('2d');
- if(!ctx||!recap?.exchanges.length)return Promise.reject(new Error('Recap is unavailable'));
- const width=960,p=54,body=width-p*2,col=(body-34)/2;
- const family='system-ui, sans-serif';
- const font=(weight,size)=>{ctx.font=`${weight} ${size}px ${family}`;};
- const wrap=(s,max,weight,size)=>{font(weight,size);return linesFor(ctx,s,max);};
- const headline=wrap(recap.finish,body-38,850,68);
- const finishPos=wrap(recap.finishPosition,body-38,650,26);
- const start=wrap(recap.start,body-128,700,26);
- const rows=recap.exchanges.map(x=>{
-  const move=wrap(x.move,col-21,780,29), reply=wrap(x.response,col-23,650,27);
-  const next=x.next?wrap((x.same?'Stays in  ':'Next  →  ')+x.next,body-150,640,23):[];
-  return {...x,move,reply,next,h:128+Math.max(move.length*36+(x.aGame?29:0),reply.length*34)+(next.length?33+26*next.length:5)};
+export const RECAP_WIDTH=1080, RECAP_HEIGHT=1350;
+const MARGIN=58, TRACK=91, CARD=133, CARD_WIDTH=889, GAP=28;
+const CONTENT_TOP=360, CONTENT_BOTTOM=1188;
+const family='system-ui, sans-serif';
+const selectFont=(ctx,weight,size)=>{ctx.font=`${weight} ${size}px ${family}`;};
+const wrapped=(ctx,s,max,weight,size)=>{selectFont(ctx,weight,size);return linesFor(ctx,s,max);};
+
+export function paginateRows(rows,available=CONTENT_BOTTOM-CONTENT_TOP){
+ const pages=[];
+ let page=[], used=0;
+ for(const row of rows){
+  if(page.length&&used+GAP+row.h>available){pages.push(page);page=[];used=0;}
+  used+=(page.length?GAP:0)+row.h;
+  page.push(row);
+ }
+ if(page.length)pages.push(page);
+ return pages;
+}
+export function layoutRecap(recap,measureCanvas){
+ const ctx=measureCanvas.getContext('2d');
+ if(!ctx||!recap?.exchanges.length)return [];
+ const rows=recap.exchanges.map((row,index)=>{
+  const move=wrapped(ctx,row.move,392,800,32),reply=wrapped(ctx,row.response,382,650,28);
+  const next=row.next?wrapped(ctx,(row.same?'STAYS IN  ·  ':'NEXT  →  ')+row.next,803,700,24):[];
+  const laneHeight=Math.max(34*move.length+(row.aGame?26:0),32*reply.length);
+  return {...row,index,move,reply,next,laneHeight,h:128+laneHeight+(next.length?44+26*next.length:0)};
  });
- const heroH=300+headline.length*74+finishPos.length*32+start.length*29;
- const pathY=heroH+80;
- const height=pathY+rows.reduce((n,x)=>n+x.h+20,0)+84, scale=Math.min(1,7800/height);
- canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);ctx.scale(scale,scale);
+ return paginateRows(rows);
+}
+
+// Feed-sized artwork. All slides share a fixed canvas and no content is cropped.
+export function paintRecapSlide(recap,pages,index,t,canvas){
+ const rows=pages[index],ctx=canvas.getContext('2d');
+ if(!rows||!ctx)return false;
+ canvas.width=RECAP_WIDTH;canvas.height=RECAP_HEIGHT;
  ctx.textBaseline='alphabetic';
  function rect(x,y,w,h,r,color,stroke){
   ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=color;ctx.fill();
   if(stroke){ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke();}
  }
- function text(s,x,y,size,weight,color){font(weight,size);ctx.fillStyle=color;ctx.fillText(s,x,y);}
+ function text(s,x,y,size,weight,color){selectFont(ctx,weight,size);ctx.fillStyle=color;ctx.fillText(s,x,y);}
  function print(lines,x,y,step,size,weight,color){lines.forEach((s,i)=>text(s,x,y+i*step,size,weight,color));}
- ctx.fillStyle=tokens.base;ctx.fillRect(0,0,width,height);
- const top=ctx.createLinearGradient(p,0,width-p,heroH);
- top.addColorStop(0,tokens['accent-surface']);top.addColorStop(1,tokens['secondary-surface']);
- rect(p,36,body,heroH-36,34,top,tokens['accent-line']);
- ctx.save();ctx.beginPath();ctx.roundRect(p,36,body,heroH-36,34);ctx.clip();
- ctx.globalAlpha=.12;ctx.lineWidth=2;ctx.strokeStyle=tokens.lime;
- for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(width-78,52,75+i*33,0,Math.PI*2);ctx.stroke();}
+ function line(x1,y1,x2,y2,color,width=2){
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+ }
+ function circle(x,y,r,fill,stroke){
+  ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=fill;ctx.fill();
+  ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke();
+ }
+ ctx.fillStyle=t.base;ctx.fillRect(0,0,RECAP_WIDTH,RECAP_HEIGHT);
+ const grad=ctx.createLinearGradient(MARGIN,0,RECAP_WIDTH-MARGIN,318);
+ grad.addColorStop(0,t['accent-surface']);grad.addColorStop(1,t['secondary-surface']);
+ rect(MARGIN,46,964,264,30,grad,t['accent-line']);
+ ctx.save();ctx.beginPath();ctx.roundRect(MARGIN,46,964,264,30);ctx.clip();
+ ctx.globalAlpha=.16;ctx.lineWidth=2;ctx.strokeStyle=t.lime;
+ for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(1000,53,88+i*38,0,Math.PI*2);ctx.stroke();}
  ctx.restore();
- text('COUNTERWEIGHT  /  NO-GI PLAYBOOK',p+34,91,23,850,tokens.lime);
- text('REHEARSAL RECAP',p+34,152,21,850,tokens.blue);
- print(headline,p+34,230,74,68,850,tokens.ink);
- let headerY=233+(headline.length-1)*74+47;
- print(finishPos,p+34,headerY,32,26,650,tokens.muted);
- headerY+=32*(finishPos.length-1)+60;
- ctx.fillStyle=tokens['accent-line'];ctx.fillRect(p+34,headerY-25,body-68,2);
- text('START',p+34,headerY+15,19,800,tokens.lime);
- print(start,p+34,headerY+50,29,26,700,tokens.ink);
- text(`${rows.length} ${rows.length===1?'EXCHANGE':'EXCHANGES'}`,p,heroH+54,20,850,tokens.muted);
- let y=pathY;
+ rect(84,74,37,36,9,t['primary-fill']);
+ text('C',94,100,22,900,t['on-primary']);
+ text('COUNTERWEIGHT  /  REHEARSAL RECAP',137,100,21,850,t.lime);
+ text('PLANNED FINISH',84,147,19,850,t.blue);
+ let size=62,titleLines=wrapped(ctx,recap.finish,908,850,size);
+ if(titleLines.length>1)for(const candidate of [49,42,35,29,24,20]){
+  size=candidate;titleLines=wrapped(ctx,recap.finish,908,850,size);
+  if(titleLines.length<=2)break;
+ }
+ const titleY=titleLines.length>1?197:211;
+ print(titleLines,84,titleY,size+4,size,850,t.ink);
+ const finishY=titleY+(titleLines.length-1)*(size+4)+37;
+ text(recap.finishPosition,86,finishY,25,700,t.muted);
+ const startTag=index===0?'START  ·  '+recap.start:'CONTINUED  ·  STEP '+String(rows[0].index+1).padStart(2,'0');
+ text(startTag,MARGIN,343,20,850,t.muted);
+ let y=CONTENT_TOP+12;
+ const total=rows.reduce((a,b)=>a+b.h,0)+GAP*(rows.length-1);
+ // A single exchange should still read like a complete story rather than a
+ // tiny card near the top, while busy slides retain more breathing room.
+ const extra=rows.length===1?Math.min(76,CONTENT_BOTTOM-y-total-26):0;
+ const addedGap=rows.length>1?Math.min(36,Math.max(0,Math.floor((CONTENT_BOTTOM-y-total-34)/(rows.length-1)))):0;
+ line(TRACK,y+38,TRACK,y+total+addedGap*(rows.length-1)+Math.max(0,extra)+28,t['accent-line'],4);
  rows.forEach((row,i)=>{
-  const color=row.terminal?tokens['success-surface']:tokens.panel;
-  const rule=row.terminal?tokens['success-line']:tokens.line;
-  rect(p,y,body,row.h,25,color,rule);
-  rect(p+21,y+21,44,39,11,tokens['accent-surface']);
-  text(String(i+1).padStart(2,'0'),p+28,y+49,21,850,tokens.lime);
-  text(row.position,p+81,y+49,24,750,tokens.ink);
-  const laneY=y+97,x1=p+25,x2=p+col+31;
-  text('YOUR MOVE',x1,laneY-10,17,850,tokens.lime);
-  text(row.outcome.toUpperCase(),x2,laneY-10,17,850,row.terminal?tokens['success-ink']:tokens.blue);
-  print(row.move,x1,laneY+29,36,29,780,tokens.ink);
-  print(row.reply,x2,laneY+29,34,27,650,tokens.ink);
-  if(row.aGame)text('★  A-GAME',x1,laneY+25+row.move.length*36,17,850,tokens.lime);
+  const final=row.terminal, h=row.h+Math.max(0,extra);
+  const edge=final?t['success-line']:t.line;
+  const panel=final?t['success-surface']:t.panel;
+  circle(TRACK,y+43,23,final?t['success-surface']:t['accent-surface'],final?t['success-line']:t['accent-line']);
+  text(String(row.index+1).padStart(2,'0'),TRACK-14,y+51,22,850,final?t['success-ink']:t.lime);
+  line(TRACK+24,y+43,CARD,y+43,t['accent-line']);
+  rect(CARD,y,CARD_WIDTH,h,23,panel,edge);
+  text(row.position,CARD+26,y+52,27,850,t.ink);
+  const laneY=y+99,x1=CARD+26,x2=CARD+454;
+  line(CARD+427,laneY-16,CARD+427,laneY+row.laneHeight+14,edge);
+  text('YOUR MOVE',x1,laneY-9,17,850,t.lime);
+  text(row.outcome.toUpperCase(),x2,laneY-9,17,850,final?t['success-ink']:t.blue);
+  print(row.move,x1,laneY+30,34,32,800,t.ink);
+  print(row.reply,x2,laneY+30,32,28,650,t.ink);
+  if(row.aGame)text('★  A-GAME',x1,laneY+26+row.move.length*34,17,850,t.lime);
   if(row.next.length){
-   const nextY=y+row.h-26*row.next.length-7;
-   ctx.fillStyle=rule;ctx.fillRect(p+25,nextY-22,body-50,1);
-   print(row.next,x1,nextY,26,23,640,tokens.muted);
+   const stripH=29+row.next.length*26,stripY=y+h-stripH-15;
+   rect(CARD+20,stripY,CARD_WIDTH-40,stripH,10,t['secondary-surface']);
+   print(row.next,CARD+37,stripY+32,26,24,700,t.blue);
+  }else if(extra>0){
+   rect(CARD+20,y+h-68,CARD_WIDTH-40,48,10,t['success-surface'],t['success-line']);
+   text('✓  SUBMISSION FINISH',CARD+37,y+h-36,22,850,t['success-ink']);
   }
-  y+=row.h+20;
+  y+=h;
+  if(i<rows.length-1){
+   line(TRACK-7,y+9,TRACK,y+17,t.lime);line(TRACK,y+17,TRACK+7,y+9,t.lime);
+   y+=GAP+addedGap;
+  }
  });
- text('COUNTERWEIGHT',p,y+30,20,850,tokens.lime);
- text('Practice plan · Not a match result',p,y+61,20,600,tokens.muted);
+ const last=rows.at(-1), tailColor=last.terminal?t['success-ink']:t.blue;
+ circle(TRACK,y+28,7,tailColor,tailColor);
+ text(last.terminal?'PLANNED FINISH REACHED':'CONTINUES ON THE NEXT SLIDE',CARD,y+37,19,850,tailColor);
+ if(rows.length===1&&last.terminal&&y+318<1250){
+  const stampY=y+92, sealX=CARD+93, sealY=stampY+85;
+  rect(CARD,stampY,CARD_WIDTH,172,32,t['accent-surface'],t['accent-line']);
+  circle(sealX,sealY,51,t['success-surface'],t['success-line']);
+  line(sealX-18,sealY+1,sealX-6,sealY+14,t['success-ink'],5);
+  line(sealX-6,sealY+14,sealX+19,sealY-14,t['success-ink'],5);
+  text('END OF REHEARSAL',CARD+174,stampY+78,26,850,t.lime);
+  text('The sequence stops at the planned tap.',CARD+174,stampY+114,25,650,t.muted);
+ }
+ line(MARGIN,1256,RECAP_WIDTH-MARGIN,1256,t.line);
+ text('NO-GI PLAYBOOK  ·  NOT A MATCH RESULT',MARGIN,1300,18,800,t.muted);
+ text(`SLIDE ${String(index+1).padStart(2,'0')} / ${String(pages.length).padStart(2,'0')}`,868,1300,18,850,t.lime);
+ return true;
+}
+export function slideBlob(canvas){
  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image could not be exported')),'image/png'));
 }
