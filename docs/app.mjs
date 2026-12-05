@@ -1,3 +1,4 @@
+import {themeStyles,themeModes,suggestions,sanitizeAppearance,appearanceTokens} from './appearance.mjs';
 import {submissionOptions} from './submissions.mjs';
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
@@ -6,7 +7,7 @@ import {LEGACY_KEY,SETUP_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,append
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
-const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,view:'matchup',entries:[]};
+const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,appearance:null,view:'matchup',entries:[]};
 let state={...defaults}, readable=true;
 try {
  const legacy=readSetup(localStorage,LEGACY_KEY);
@@ -243,8 +244,49 @@ function heightFields(){
  const pick=(part,values,current,suffix)=>`<label class="input">${part==='feet'?'Feet':'Inches'}<select data-height-part="${part}" aria-describedby="height-save"><option value="">Not set</option>${values.map(v=>`<option value="${v}"${selected(v===current)}>${v} ${suffix}</option>`).join('')}</select></label>`;
  return `<fieldset class="height-fields"><legend>Height</legend><div class="layout">${pick('feet',heightFeet,feet,'ft')}${pick('inches',heightInches,inches,'in')}</div><p class="small muted" id="height-save" role="status">Saves automatically.</p></fieldset>`;
 }
+const systemTheme=matchMedia('(prefers-color-scheme: dark)');
+let paletteSource='';
+state.appearance=sanitizeAppearance(state.appearance);
+function paintAppearance(settings=state.appearance){
+ const {dark,settings:clean,tokens}=appearanceTokens(settings,systemTheme.matches);
+ const root=document.documentElement;
+ root.dataset.theme=clean.style;root.dataset.mode=dark?'dark':'light';root.style.colorScheme=root.dataset.mode;
+ for(const [key,value] of Object.entries(tokens))root.style.setProperty('--'+key,value);
+ $('meta[name="theme-color"]')?.setAttribute('content',tokens.base);
+}
+function appearanceCard(){
+ const {style,mode}=state.appearance, theme=themeStyles[style], source=paletteSource||theme.source;
+ const palette=suggestions[source];
+ const controls=(role,title,desc)=>{
+  const hex=state.appearance[role]||theme[role];
+  return `<section class="appearance-color"><label class="color-picker"><span><strong>${title} color</strong><small>${desc}</small></span><input type="color" value="${hex}" data-appearance-color="${role}" aria-label="${title} color"></label>
+  <div class="theme-swatches" role="group" aria-label="${title} color suggestions">${palette[role].map(([label,value])=>`<button type="button" class="theme-swatch" data-swatch="${role}" data-color="${value}" aria-pressed="${hex===value}" aria-label="${title} · ${html(label)}" title="${html(label)}"><span style="--swatch:${value}"></span></button>`).join('')}</div></section>`;
+ };
+ return `<section class="card appearance-card" id="appearance-card"><div class="section-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Appearance</h2></div><button type="button" class="subtle" data-action="reset-theme-colors">Reset colors</button></div>
+ <div class="layout appearance-options"><label class="input">Theme style<select data-appearance-setting="style">${Object.entries(themeStyles).map(([id,v])=>`<option value="${id}"${selected(id===style)}>${html(v.label)}</option>`).join('')}</select></label>
+ <label class="input">Appearance mode<select data-appearance-setting="mode">${options(themeModes,mode)}</select><span>System follows your device’s light or dark setting.</span></label></div>
+ <label class="input space">Color suggestions<select data-palette-source>${Object.entries(suggestions).map(([id,v])=>`<option value="${id}"${selected(id===source)}>${html(v.label)}</option>`).join('')}</select></label>
+ <div class="layout appearance-colors space">${controls('primary','Primary','Buttons and your side of the timeline.')}${controls('secondary','Secondary','Opponent options and focus outlines.')}</div>
+ <p class="small muted space">Changes save on this device. Material You uses the palette you choose here, not your wallpaper.</p>
+ </section>`;
+}
+function refreshAppearanceCard(selector){
+ const card=$('#appearance-card');
+ if(!card)return;
+ card.outerHTML=appearanceCard();
+ if(selector)$(selector)?.focus({preventScroll:true});
+}
+function saveAppearance(patch,selector){
+ let latest=state.appearance;
+ try{const data=readSetup(localStorage,SETUP_KEY);if(Object.hasOwn(data,'appearance'))latest=sanitizeAppearance(data.appearance);}catch{}
+ const appearance=sanitizeAppearance({...latest,...patch});
+ if(persist({appearance}))state.appearance=appearance;
+ paintAppearance();refreshAppearanceCard(selector);
+}
+systemTheme.addEventListener('change',()=>paintAppearance());
 function settings(){
  return `<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">Settings</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button><button class="subtle" type="button" data-action="jump-agame">Go to My A-game ↓</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
+ ${appearanceCard()}
  <section class="card"><h2>My Game</h2><p class="muted space">Personalize your playbook. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>These names appear under From My Game in the favorites editor.</span></label></section>
  ${aGameEditor()}
  <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
@@ -328,6 +370,11 @@ function commitReaction(chosen){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.swatch){
+  const {swatch,color}=b.dataset;
+  if(swatch==='primary'||swatch==='secondary')saveAppearance({[swatch]:color},`[data-swatch="${swatch}"][data-color="${color}"]`);
+  return;
+ }
  if(b.id==='matchup-toggle'){
   if(matchupEditing)closeMatchupEditor();
   else{matchupEditing=true;matchupDraft=matchupInputs();render();$('#matchup-toggle')?.focus();}
@@ -383,6 +430,7 @@ document.addEventListener('click',e=>{
   matchupDraft=Object.fromEntries(new FormData(form));weight.focus();break;
  }
  case 'log':openLog();break;
+ case 'reset-theme-colors':saveAppearance({primary:'',secondary:''},'[data-action="reset-theme-colors"]');break;
  case 'update-app':void updateApp();break;
  case 'export':{
   try{
@@ -398,6 +446,23 @@ document.addEventListener('click',e=>{
 });
 content.addEventListener('change',async e=>{
  const t=e.target, k=t.dataset.pick;
+ if(t.matches('[data-palette-source]')){
+  if(Object.hasOwn(suggestions,t.value)){paletteSource=t.value;refreshAppearanceCard('[data-palette-source]');}
+  return;
+ }
+ if(t.dataset.appearanceSetting){
+  const key=t.dataset.appearanceSetting;
+  if(key==='style'||key==='mode'){
+   if(key==='style')paletteSource='';
+   saveAppearance({[key]:t.value},`[data-appearance-setting="${key}"]`);
+  }
+  return;
+ }
+ if(t.dataset.appearanceColor){
+  const key=t.dataset.appearanceColor;
+  if(key==='primary'||key==='secondary')saveAppearance({[key]:t.value},`[data-appearance-color="${key}"]`);
+  return;
+ }
  if(t.matches('[data-restart-step]')){if(t.value!=='')restartAt(Number(t.value));return;}
  if(t.matches('[data-success-landing]')){const b=$('[data-action="confirm-landing"]');if(b)b.disabled=!positionFor(t.value);return;}
  if(t.matches('[data-library-move]')){
@@ -462,6 +527,7 @@ content.addEventListener('change',async e=>{
    if(Array.isArray(data.selected))next.selected=[...new Set(data.selected.filter(k=>typeof k==='string'&&Object.hasOwn(cues,k)))];
    if(Object.hasOwn(data,'aGame'))next.aGame=sanitizeFavorites(data.aGame);
    if(Object.hasOwn(data,'timelines'))next.timelines=sanitizeTimelines(data.timelines);
+   if(Object.hasOwn(data,'appearance'))next.appearance=sanitizeAppearance(data.appearance);
    if(typeof data.matchupConfigured==='boolean')next.matchupConfigured=data.matchupConfigured;
    if(typeof data.useMyGame==='boolean')next.useMyGame=data.useMyGame;
    try {appendRounds(localStorage,imported);}catch{notice('Not enough browser storage to import these rounds. Existing data is unchanged.');return;}
@@ -470,7 +536,7 @@ content.addEventListener('change',async e=>{
     if(imported.length)notice('Rounds imported, but the saved setup could not be restored.');
     return;
    }
-   Object.assign(state,next);draft=null;restart=null;matchupEditing=true;matchupApplied=false;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
+   Object.assign(state,next);paletteSource='';paintAppearance();draft=null;restart=null;matchupEditing=true;matchupApplied=false;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
   }catch{notice('That file is not a valid Counterweight backup.');}finally{t.value='';}
  }
 });
@@ -527,6 +593,8 @@ function previewFavorite(form,intent){
 }
 content.addEventListener('input',e=>{
  const t=e.target;
+ const color=t.dataset.appearanceColor;
+ if(color==='primary'||color==='secondary'){paintAppearance({...state.appearance,[color]:t.value});return;}
  if(t.form?.id==='matchup-form'){matchupDraft=Object.fromEntries(new FormData(t.form));return;}
  if(t.dataset.input)update(t.dataset.input,t.value);
  if(t.form?.id==='agame-form'&&['offenseCustom','defenseCustom'].includes(t.name))previewFavorite(t.form,t.name.slice(0,-6));
@@ -551,4 +619,4 @@ if('serviceWorker' in navigator){
   return null;
  });
 }
-render();connection();if(!readable)notice('Saved data could not be read. Export or re-import your backup if you have one.');
+paintAppearance();render();connection();if(!readable)notice('Saved data could not be read. Export or re-import your backup if you have one.');
