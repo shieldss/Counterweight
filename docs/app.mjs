@@ -45,15 +45,16 @@ const findBuild=(id)=>builds.find(b=>b[0]===id)?.[1]||'Not sure yet';
 if(!Object.hasOwn(starts,state.start))state.start='seated';
 if(!positionFor(state.position))state.position=state.start;
 state.aGame=sanitizeFavorites(state.aGame);state.timelines=sanitizeTimelines(state.timelines);state.customSubmissions=sanitizeCustomSubmissions(state.customSubmissions);state.submissionAGame=sanitizeSubmissionAGame(state.submissionAGame,state.customSubmissions);
-let timer, focusReturn, chosenNode=state.start, installPrompt, logPosition='', positionTrail=[], positionNode=state.position;
+let settingsSection='', timer, focusReturn, chosenNode=state.start, installPrompt, logPosition='', positionTrail=[], positionNode=state.position;
 const positionOptions=id=>positionGroups.map(([group,label])=>`<optgroup label="${html(label)}">${positions.filter(p=>p.group===group).map(p=>`<option value="${p.id}"${selected(p.id===id)}>${html(positionLabel(p.id))}</option>`).join('')}</optgroup>`).join('');
 const positionPlan=(p)=>`<div class="layout plan-grid space"><article class="card plan-card"><span class="eyebrow">First objective</span><h3>${html(p.objective)}</h3></article><article class="card plan-card def"><span class="eyebrow">Watch for</span><h3>${html(p.risk)}</h3></article></div>`;
 function notice(msg){const n=$('#notice');n.textContent=msg;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,4200);}
 function persist(patch){try{writeSetup(localStorage,patch);return true;}catch{notice('Could not save to this device. Check browser storage and try again.');return false;}}
-function goto(view,focus=true){
+function goto(view,focus=true,section=''){
  if(!views.includes(view))return;
  if(view==='matchup'&&state.view!=='matchup'&&matchupApplied)matchupEditing=false;
  state.view=view;
+ if(view==='settings')settingsSection=section;
  if(view==='journal')refreshRounds();
  render();
  if(focus)(view==='matchup'&&!matchupEditing?$('#timeline-heading'):content.querySelector('h2'))?.focus({preventScroll:true});
@@ -322,7 +323,7 @@ function appearanceCard(){
   return `<section class="appearance-color"><label class="color-picker"><span><strong>${title} color</strong><small>${desc}</small></span><input type="color" value="${hex}" data-appearance-color="${role}" aria-label="${title} color"></label>
   <div class="theme-swatches" role="group" aria-label="${title} color suggestions">${palette[role].map(([label,value])=>`<button type="button" class="theme-swatch" data-swatch="${role}" data-color="${value}" aria-pressed="${hex===value}" aria-label="${title} · ${html(label)}" title="${html(label)}"><span style="--swatch:${value}"></span></button>`).join('')}</div></section>`;
  };
- return `<section class="card appearance-card" id="appearance-card"><div class="section-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Appearance</h2></div><button type="button" class="subtle" data-action="reset-theme-colors">Reset colors</button></div>
+ return `<section class="card appearance-card" id="appearance-card"><div class="section-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2 tabindex="-1">Appearance</h2></div><button type="button" class="subtle" data-action="reset-theme-colors">Reset colors</button></div>
  <div class="layout appearance-options"><label class="input">Theme style<select data-appearance-setting="style">${Object.entries(themeStyles).map(([id,v])=>`<option value="${id}"${selected(id===style)}>${html(v.label)}</option>`).join('')}</select></label>
  <label class="input">Appearance mode<select data-appearance-setting="mode">${options(themeModes,mode)}</select><span>System follows your device’s light or dark setting.</span></label></div>
  <label class="input space">Color suggestions<select data-palette-source>${Object.entries(suggestions).map(([id,v])=>`<option value="${id}"${selected(id===source)}>${html(v.label)}</option>`).join('')}</select></label>
@@ -405,16 +406,39 @@ function saveSubmission(form){
   if(saveSubmissionList(items,aGame))notice('Submission saved for '+positionLabel(position)+'.');
  }catch{notice('Could not save the submission. Existing entries were not changed.');}
 }
+const settingsLinks=[
+ ['profile','My profile','Height, weight, strengths and favorite moves','M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'],
+ ['agame','My A-game','Favorite offense and defense by position','m12 3 2.7 5.7 6.3.9-4.5 4.5 1 6.3-5.5-3-5.5 3 1-6.3L3 9.6l6.3-.9L12 3Z'],
+ ['submissions','Submissions','Add custom finishes and star your A-game submissions','M12 3v4m0 10v4M3 12h4m10 0h4m-3-1a6 6 0 1 1-12 2 6 6 0 0 1 12-2Zm-6 1h.01'],
+ ['appearance','Appearance','Themes, light and dark mode, and colors','M12 3a9 9 0 1 0 0 18h1a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.4h1a5 5 0 0 0 5-5c0-4.4-4-8-9-8ZM7 12h.01M9 7h.01M14 7h.01M17 10h.01'],
+ ['backup','Backups & data','Export or restore your plans and round log','M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'],
+ ['about','About & updates','App version '+version+', updates and sources','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-1v5m0-8h.01'],
+];
+const sectionIcon=path=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 function settings(){
- return `<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">Settings</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button><button class="subtle" type="button" data-action="jump-agame">Go to My A-game ↓</button><button class="subtle" type="button" data-action="jump-submissions">Go to Submissions ↓</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
- ${appearanceCard()}
- <section class="card"><h2>My Game</h2><p class="muted space">Personalize your playbook. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>These names appear under From My Game in the favorites editor.</span></label></section>
- ${submissionSettings()}
- ${aGameEditor()}
- <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
- <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`;
+ if(!settingsSection)return `<section class="settings-home" aria-labelledby="settings-heading">
+ <header class="settings-menu-heading"><span class="eyebrow">Counterweight</span><h2 id="settings-heading" tabindex="-1">Settings</h2><p class="muted">Make the app yours and manage your playbook.</p></header>
+ <nav class="settings-links" aria-label="Settings sections">${settingsLinks.map(([id,title,desc,path])=>`<button type="button" class="settings-link" data-settings-section="${id}" aria-labelledby="settings-title-${id}" aria-describedby="settings-desc-${id}"><span class="settings-icon">${sectionIcon(path)}</span><span><strong id="settings-title-${id}">${html(title)}</strong><small id="settings-desc-${id}">${html(desc)}</small></span><span class="settings-chevron">${sectionIcon('m9 5 7 7-7 7')}</span></button>`).join('')}</nav>
+ </section>`;
+ const panels={
+  profile:()=>`<section class="card"><h2 tabindex="-1">My profile</h2><p class="muted space">Personalize your playbook. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>These names appear under From My Game in the favorites editor.</span></label></section>`,
+  agame:aGameEditor,
+  submissions:submissionSettings,
+  appearance:appearanceCard,
+  backup:()=>`<section class="card"><h2 tabindex="-1">Backups &amp; data</h2><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>`,
+  about:()=>`<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">About &amp; updates</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
+ <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`,
+ };
+ return `<button type="button" class="soft settings-back" data-action="settings-back">${sectionIcon('M20 12H4m7-7-7 7 7 7')}<span>Back to Settings</span></button>${panels[settingsSection]()}`;
 }
-function render(){const wasOpen=$('#matchup-details')?.open;$('.hero').classList.toggle('hero-sr-only',state.view==='matchup');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;refreshRecapPreview();}
+function openSettingsSection(section,returnFocus=''){
+ if(section&&!settingsLinks.some(([id])=>id===section))return;
+ goto('settings',false,section);
+ window.scrollTo({top:0,behavior:'instant'});
+ const target=returnFocus?$('[data-settings-section="'+returnFocus+'"]'):content.querySelector('h2');
+ target?.focus({preventScroll:!returnFocus});
+}
+function render(){const wasOpen=$('#matchup-details')?.open;$('.hero').classList.toggle('hero-sr-only',state.view==='matchup'||state.view==='settings');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;refreshRecapPreview();}
 function radio(name,value,label,chosen){return `<label class="option"><input type="radio" name="${name}" value="${html(value)}"${checked(chosen===value)}>${html(label)}</label>`;}
 function renderLog(k,status='',response='',outcome=''){
  const c=cues[k];
@@ -548,8 +572,10 @@ document.addEventListener('click',e=>{
   else{matchupEditing=true;matchupDraft??=matchupInputs();render();$('#matchup-toggle')?.focus();}
   return;
  }
+ if(b.dataset.settingsSection){openSettingsSection(b.dataset.settingsSection);return;}
+ if(b.dataset.view==='settings'){openSettingsSection('');return;}
  if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup')flowStart=state.position;else if(state.view==='positions')flowStart=positionNode;}goto(b.dataset.view);return;}
- if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;goto('settings',false);$('#editor-heading')?.focus();return;}
+ if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;openSettingsSection('agame');return;}
  if(b.dataset.rewindStep!==undefined){restartAt(Number(b.dataset.rewindStep));return;}
  if(b.dataset.planFinish){
   const start=planStart(), steps=planSteps(), from=currentPosition(start,steps);
@@ -579,10 +605,9 @@ document.addEventListener('click',e=>{
  switch(b.dataset.action){
  case 'cancel-matchup':closeMatchupEditor();break;
  case 'confirm-landing':{const to=$('[data-success-landing]')?.value;if(positionFor(to))commitReaction('success-manual:'+to);break;}
- case 'jump-submissions':$('#submission-settings-heading')?.focus();break;
- case 'edit-position-submissions':{if(positionFor(b.dataset.submissionPosition))submissionEditorPosition=finishStarPosition=b.dataset.submissionPosition;submissionEditId='';goto('settings',false);$('#submission-settings-heading')?.focus();break;}
+ case 'settings-back':openSettingsSection('',settingsSection);break;
+ case 'edit-position-submissions':{if(positionFor(b.dataset.submissionPosition))submissionEditorPosition=finishStarPosition=b.dataset.submissionPosition;submissionEditId='';openSettingsSection('submissions');break;}
  case 'cancel-submission-edit':submissionEditId='';render();$('#submission-settings-heading')?.focus();break;
- case 'jump-agame':$('#editor-heading')?.focus();break;
  case 'editor-flow':{
   if($('#agame-form')?.dataset.dirty==='true'){
    $('#editor-status').textContent='Save your changes before opening the flow.';
