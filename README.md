@@ -42,3 +42,5 @@ On launch, **Matchup** shows setup only. Save the matchup to collapse the setup 
 The reset icon in the timeline header clears the current starting position’s exchanges, including any submission finish, after confirmation. Matchup setup, favorites, round logs, and timelines for other starting positions remain saved.
 
 A star and **A-game** badge identify a saved position favorite in either timeline. Newly saved exchanges keep that marker even if you later change the favorite.
+
+When the opponent’s build is known, **Rehearse first** can prioritize a move-specific counter based on its mechanics and the selected build and relative weight. This is a practice heuristic, not evidence of which defenses are most frequent for a build. Both alternatives and their outcomes remain available. Unknown or tied builds retain the standard order.
