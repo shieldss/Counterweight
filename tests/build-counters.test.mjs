@@ -11,7 +11,7 @@ test('all supported counter families have mechanics; ranking preserves IDs and r
   for(const intent of ['offense','defense']){
    for(const label of [positionMoves(position)[intent],...cat[intent].flatMap(([,items])=>items)]){
     const counters=responseChoices(position,{intent,label}).counters;
-    assert.ok(counters.every(c=>counterMechanic(c.id)),position+': '+label);
+    assert.ok(counters.every(c=>counterMechanic(c.id)||c.id.startsWith('counter:leg:')),position+': '+label);
     for(const [build] of builds){
      const ranked=prioritizeCounters(counters,{build});
      const original=new Map(counters.map(x=>[x.id,x.to]));

@@ -1,15 +1,18 @@
+import {legFinishes} from './leg-flows.mjs';
 import {positionFor} from './positions.mjs';
 // No-gi sport outcome labels, not instructions or a competition legality guide.
 // Positional examples: https://submeta.io/@lachlangiles/courses/foundations-v-controls-submissions
 // Guard families: https://submeta.io/@lachlangiles/courses/foundations-vi-expanding-your-game
 // Front headlock: https://submeta.io/@lachlangiles/courses/front-headlock
 const names={
+ outsideHeel:'Outside heel hook',insideHeel:'Inside heel hook',kneebar:'Kneebar',toeHold:'Toe hold',
  bananaSplit:'Banana Split',electricChair:'Electric Chair',gogoplata:'Gogoplata',twister:'Twister',
  americana:'Americana',armbar:'Armbar',armTriangle:'Arm triangle',darce:'D’Arce choke',
  guillotine:'Guillotine',kimura:'Kimura',legAmericana:'Leg Americana',northSouth:'North–south choke',
  omoplata:'Omoplata',rearNaked:'Rear-naked choke',straightAnkle:'Straight ankle lock',triangle:'Triangle choke',
 };
 const byPosition={
+ ...legFinishes,
  'lockdown-bottom':['electricChair','kimura'],
  'rubber-bottom':['gogoplata','omoplata','triangle'],
  'truck-top':['twister','bananaSplit'],

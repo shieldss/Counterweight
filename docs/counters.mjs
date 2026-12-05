@@ -1,3 +1,4 @@
+import {legCounter,legCounters} from './leg-flows.mjs';
 import {isRussianTie} from './russian-tie.mjs';
 // Sport rehearsal responses synthesized from the linked positional systems.
 // A rule matches the selected move, not the opponent's physique. Similar
@@ -210,10 +211,12 @@ const lookup=new Map(Object.entries(assignments).map(([pos,groups])=>[
  pos,new Map(Object.entries(groups).flatMap(([key,moves])=>moves.map(move=>[move,key]))),
 ]));
 export function researchedCounters(id,label){
+ const leg=legCounters(id,label);if(leg.length)return leg;
  const key=id==='standing'&&isRussianTie(label)?'russianEntry':lookup.get(id)?.get(normalizeMove(label));
  return key?[0,1].map(index=>resolveCounter(id,`counter:${key}:${index}`)):[];
 }
 export function resolveCounter(from,id){
+ if(typeof id==='string'&&id.startsWith('counter:leg:'))return legCounter(from,id);
  const match=typeof id==='string'?id.match(/^counter:([a-zA-Z]+):([01])$/):null;
  if(!match||!Object.hasOwn(rows,match[1]))return null;
  const [ref,a,toA,b,toB]=rows[match[1]];

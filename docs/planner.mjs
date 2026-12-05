@@ -1,10 +1,11 @@
+import {legPositions,legPlaybooks,legMove} from './leg-flows.mjs';
 import {isRussianTie,correctMoveIntent} from './russian-tie.mjs';
 import {prioritizeCounters} from './build-counters.mjs';
 import {positionCatalog} from './position-catalog.mjs';
 import {archivedCustomFinish,submissionOptions} from './submissions.mjs';
 import {successChoices} from './success-transitions.mjs';
 import {researchedCounters,resolveCounter,normalizeMove} from './counters.mjs';
-import {positionFor} from './positions.mjs';
+import {positionFor,positionLabel} from './positions.mjs';
 
 // Offense, defense, then possible opponent reactions in the order of each
 // position's verified transitions. These are scenarios to rehearse, not odds.
@@ -48,6 +49,11 @@ const tactics={
  'ashi-top':['Clear before looking to pass','Balance and disengage',['They release the entanglement but keep guard','They sweep and come on top','They disengage and both stand']],
  'ashi-bottom':['Sweep or recover guard','Release to a safer position',['They lose balance and you come on top','They clear the entanglement and you retain guard','They disengage and both stand']],
 };
+
+for(const p of legPositions){
+ const moves=legPlaybooks[p.id].moves;
+ tactics[p.id]=[moves[0].label,moves[3].label,p.routes.map(([,to])=>'They allow the exchange to settle at '+positionLabel(to)+'.')];
+}
 
 export const intentions=['offense','defense'];
 export const MAX_EXCHANGES=30;
@@ -132,7 +138,7 @@ export function responseChoices(from,move,cues=[],opponent=null){
  const own=researchedCounters(from,move.label);
  const reference=!own.length?defenseReference(from,move.reference):'';
  const counters=prioritizeCounters(reference?researchedCounters(from,reference):own,opponent);
- const outcomes=(from==='standing'&&isRussianTie(move.label)?[]:reactionOptions(from,move.intent,cues)).map(r=>({...r,id:`position:${r.index}`}));
+ const outcomes=(legMove(from,move.label)||from==='standing'&&isRussianTie(move.label)?[]:reactionOptions(from,move.intent,cues)).map(r=>({...r,id:`position:${r.index}`}));
  return {successes:successChoices(from,move.label),counters,outcomes,reference};
 }
 export function savedResponse(step){
