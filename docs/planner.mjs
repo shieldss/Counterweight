@@ -89,8 +89,16 @@ export function sanitizeFavorites(value){
   if(id==='standing'&&isRussianTie(defense)&&(!offense||isRussianTie(offense))){
    offense=offense||defense;defense='';
   }
-  if(!offense&&!defense)continue;
-  result[id]={offense,defense};
+  const seen=new Set();
+  const stars=(Array.isArray(value?.[id]?.stars)?value[id].stars:[]).flatMap(move=>{
+   const label=cleanMove(move?.label);
+   if(!label||!intentions.includes(move.intent))return [];
+   const intent=correctMoveIntent(id,label,move.intent),key=intent+':'+normalizeMove(label);
+   if(seen.has(key))return [];
+   seen.add(key);return [{intent,label}];
+  });
+  if(!offense&&!defense&&!stars.length)continue;
+  result[id]={offense,defense,...(stars.length?{stars}:{})};
   for(const intent of intentions){
    const label=result[id][intent], key=intent+'Reference';
    if(label&&!researchedCounters(id,label).length){
@@ -101,13 +109,29 @@ export function sanitizeFavorites(value){
  }
  return result;
 }
+function sameFavorite(from,move,label,intent){
+ const key=normalizeMove(cleanMove(move?.label)), other=normalizeMove(cleanMove(label));
+ return !!key&&!!other&&correctMoveIntent(from,label,intent)===move.intent&&
+  (key===other||from==='standing'&&isRussianTie(key)&&isRussianTie(other));
+}
 export function isSavedAGameMove(from,move,favorites){
- const label=normalizeMove(cleanMove(move?.label));
- return !!label&&!!positionFor(from)&&intentions.includes(move?.intent)&&intentions.some(slot=>{
-  const favorite=cleanMove(favorites?.[from]?.[slot]);
-  return correctMoveIntent(from,favorite,slot)===move.intent&&
-   (label===normalizeMove(favorite)||from==='standing'&&isRussianTie(label)&&isRussianTie(favorite));
- });
+ const set=favorites?.[from];
+ return !!set&&!!positionFor(from)&&intentions.includes(move?.intent)&&
+  (intentions.some(slot=>sameFavorite(from,move,set[slot],slot))||
+   (set.stars??[]).some(star=>sameFavorite(from,move,star.label,star.intent)));
+}
+export function toggleMoveFavorite(favorites,from,move){
+ const next=sanitizeFavorites(favorites),label=cleanMove(move?.label);
+ if(!positionFor(from)||!label||!intentions.includes(move?.intent))return next;
+ const intent=correctMoveIntent(from,label,move.intent), choice={label,intent};
+ const set=next[from]??={offense:'',defense:''},stars=set.stars??[];
+ if(isSavedAGameMove(from,choice,next)){
+  for(const slot of intentions)if(sameFavorite(from,choice,set[slot],slot)){
+   delete set[slot];delete set[slot+'Reference'];
+  }
+  set.stars=stars.filter(star=>!sameFavorite(from,choice,star.label,star.intent));
+ }else set.stars=[...stars,choice];
+ return sanitizeFavorites(next);
 }
 export function moveOptions(id, favorites){
  const base=positionMoves(id);
@@ -118,6 +142,10 @@ export function moveOptions(id, favorites){
   const intent=correctMoveIntent(id,label,slot),reference=defenseReference(id,favorites?.[id]?.[slot+'Reference']);
   return [{key:slot+'-favorite',intent,label,favorite:true,...(reference?{reference}:{})}];
  });
+ for(const star of favorites?.[id]?.stars??[]){
+  if(picks.some(x=>sameFavorite(id,star,x.label,x.intent)))continue;
+  picks.push({...star,key:'star-'+star.intent+':'+encodeURIComponent(normalizeMove(star.label)),favorite:true});
+ }
  return intentions.flatMap(intent=>{
   const saved=picks.filter(x=>x.intent===intent),standard=base[intent];
   return [...saved,...(saved.some(x=>normalizeMove(x.label)===normalizeMove(standard))?[]:[{key:intent,intent,label:standard,favorite:false}])];
