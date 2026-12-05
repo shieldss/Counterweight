@@ -38,7 +38,7 @@ export function readRounds(storage){
  return {entries:unique([...records,...legacy]).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)||a.id.localeCompare(b.id)),unreadable};
 }
 // A backup reflects saved data, never the potentially stale UI of this tab.
-export function backupSnapshot(storage,defaults,version,view){
+export function backupSnapshot(storage,defaults,version,view,catalog){
  const setup=readSetup(storage,SETUP_KEY), legacy=readSetup(storage,LEGACY_KEY);
  const profile={};
  for(const key of Object.keys(defaults)){
@@ -46,7 +46,7 @@ export function backupSnapshot(storage,defaults,version,view){
   profile[key]=Object.hasOwn(setup,key)?setup[key]:Object.hasOwn(legacy,key)?legacy[key]:defaults[key];
  }
  const {entries,unreadable}=readRounds(storage);
- return {backup:{format:'counterweight',version,...profile,view,entries},unreadable};
+ return {backup:{format:'counterweight',version,...profile,view,entries,...(catalog?{catalog}:{})},unreadable};
 }
 export function appendRounds(storage,records,makeId=()=>crypto.randomUUID()){
  if(records.length)storage.setItem(ROUND_PREFIX+makeId(),JSON.stringify(records));

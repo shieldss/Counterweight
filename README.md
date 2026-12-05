@@ -15,6 +15,10 @@ Visit http://localhost:8000/. Open once online before using offline. No account 
 
 In GitHub repository Settings → Pages choose **Deploy from a branch**, then **main** and **/docs**. The app is served directly from `docs/`. When updating, bump the service worker's cache version along with the app version. Pages serves the UI and bundled app only; profile and logs stay on the device.
 
+## Full JSON backup
+
+Go to **Settings → Backups & data → Export JSON**. The file includes all saved app setup, custom moves and linked follow-ups, built-in move overrides, custom submissions and video URLs, A-game favorites, position timelines, and round logs. The bundled position, move, and submission catalog is included under `catalog` as a readable reference. Positions themselves are built into the app; imports restore your saved data and position assignments without replacing the bundled catalog. Older backups still import, and already saved rounds are not added twice.
+
 ## Starting positions
 
 On **Matchup**, choose a **Starting position**, then open **Drills & position notes** to see the drill and related positions for your current step. Switching starts leaves other timelines saved. On first launch, choose **Practice without opponent details** if you only want to work a position. The library covers neutral starts, guard families, pins, turtle, front headlock, and leg entanglements from the relevant perspectives. Every position includes an objective, a defensive priority, a drill, and links to the positions that can follow. The original personalized flow remains under **A-game flow**. Position drill logs are stored alongside, but counted separately from, the original matchup cue rounds. Existing backups still import.
