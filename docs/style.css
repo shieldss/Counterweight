@@ -136,3 +136,15 @@
  .setup-player .player{margin:0;font-size:.8rem;gap:4px}
  .setup-player .avatar{width:20px;height:20px}
 }
+
+.mast{gap:8px}
+.mast-actions{display:flex;flex:none;align-items:center;gap:8px}
+.settings-gear{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.settings-gear[aria-current="page"]{background:var(--lime);color:var(--base);border-color:transparent}
+.settings-gear svg{width:22px;height:22px}
+@media(max-width:365px){
+ .mast-actions{gap:5px}
+ .mast .brand{gap:7px}
+ .mast .brand img{width:32px;height:32px}
+ .mast .badge{padding-inline:6px}
+}
