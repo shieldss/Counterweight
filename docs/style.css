@@ -270,3 +270,8 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
  .recap-lanes b{font-size:.85rem}
  .recap-lanes > div:nth-child(2){padding-inline-start:7px}
 }
+
+.step-rewind{display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--blue);margin:-6px 0 -6px -5px}
+.step-rewind svg{width:17px;height:17px}
+.step-rewind:not(:disabled):hover{background:var(--secondary-surface)}
+.step-rewind:disabled{opacity:.38;cursor:default}
