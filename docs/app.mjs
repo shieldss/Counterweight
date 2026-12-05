@@ -1,7 +1,7 @@
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
 import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,savedResponse,currentPosition,sanitizeTimelines} from './planner.mjs';
-import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds} from './storage.mjs';
+import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds,backupSnapshot} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
@@ -295,7 +295,15 @@ document.addEventListener('click',e=>{
  case 'apply-weight':{const a=Number(state.myWeight),b=Number(state.theirWeight);if(a<1||a>999||b<1||b>999){notice('Enter both weights from 1 to 999 lb.');return;}update('weight',Math.abs(a-b)<=5?'same':a>b?'heavier':'lighter');refreshFocus('[data-pick=weight]');notice('Applied relative weight. Within 5 lb counts as about the same.');break;}
  case 'log':openLog();break;
  case 'update-app':void updateApp();break;
- case 'export':{if(!refreshRounds())break;const url=URL.createObjectURL(new Blob([JSON.stringify({format:'counterweight',version,...state},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='counterweight-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}
+ case 'export':{
+  try{
+   const {backup,unreadable}=backupSnapshot(localStorage,defaults,version,state.view);
+   const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
+   const a=document.createElement('a');a.href=url;a.download='counterweight-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   if(unreadable)notice('Some saved rounds could not be read. Keep your older backup too.');
+  }catch{notice('Could not read your saved settings. No backup was exported.');}
+  break;
+ }
  case 'import':$('#importfile').click();break;
  }
 });
