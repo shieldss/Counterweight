@@ -445,3 +445,13 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .selected-follow-up{padding:8px;border-radius:8px;background:var(--secondary-surface);color:var(--ink);overflow-wrap:anywhere}
 .selected-follow-up small{display:block}
 :is(.match-flow,.position-flow) .selected-follow-up{background:#d1e7ff;color:#142f4d}
+
+/* The star is its own target: it never selects the move or ends the plan. */
+.star-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:3px;align-items:stretch;min-width:0}
+.quick-star{display:inline-grid;place-items:center;width:44px;height:44px;align-self:center;padding:0;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-size:1.25rem;line-height:1}
+.quick-star[aria-pressed=true]{background:#ffda79;color:#352503;border-color:#ffda79}
+:is(.recap-lanes,.exchange-lanes) .quick-star,.move-library-picker>.quick-star{display:grid;margin-top:5px}
+@media(max-width:365px){
+ .current-lanes .star-row{grid-template-columns:minmax(0,1fr);gap:0}
+ .current-lanes .star-row>.quick-star{justify-self:end;margin-top:2px}
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {positions} from '../docs/positions.mjs';
-import {moveOptions,reactionOptions,sanitizeFavorites,sanitizeExchanges,sanitizeTimelines,currentPosition,MAX_EXCHANGES} from '../docs/planner.mjs';
+import {moveOptions,isSavedAGameMove,toggleMoveFavorite,reactionOptions,sanitizeFavorites,sanitizeExchanges,sanitizeTimelines,currentPosition,MAX_EXCHANGES} from '../docs/planner.mjs';
 
 test('all major starting roles offer offense, defense and meaningful counter branches',()=>{
  for(const p of positions){
@@ -71,4 +71,34 @@ test('A-game identity is specific to position and intent, and an archived marker
  assert.deepEqual(sanitizeExchanges('top',[plain]),[plain]);
  const invalid={...favorite,aGame:'yes'};
  assert.equal(Object.hasOwn(sanitizeExchanges('top',[invalid])[0],'aGame'),false);
+});
+
+test('quick stars keep other A-game moves, stay position-specific, and toggle independently',()=>{
+ const primary={top:{offense:'Weave pass',defense:'Recover posture'},side:{offense:'Scarf hold'}};
+ const move={label:'Knee Cut Pass',intent:'offense'};
+ const another={label:'Toreando',intent:'offense'};
+ let saved=toggleMoveFavorite(primary,'top',move);
+ saved=toggleMoveFavorite(saved,'top',another);
+ assert.deepEqual(moveOptions('top',saved).filter(x=>x.favorite).map(x=>x.label),['Weave pass','Knee Cut Pass','Toreando','Recover posture']);
+ assert.equal(isSavedAGameMove('side',move,saved),false);
+ assert.equal(isSavedAGameMove('top',{...move,intent:'defense'},saved),false);
+ assert.deepEqual(sanitizeFavorites(JSON.parse(JSON.stringify(saved))),saved);
+ saved=toggleMoveFavorite(saved,'top',{...move,label:' knee cut pass '});
+ assert.equal(isSavedAGameMove('top',move,saved),false);
+ assert.equal(isSavedAGameMove('top',another,saved),true);
+ assert.equal(saved.top.offense,'Weave pass');
+ assert.equal(saved.side.offense,'Scarf hold');
+ saved=toggleMoveFavorite(saved,'top',{label:'Weave pass',intent:'offense'});
+ assert.equal(saved.top.offense,'');
+ assert.equal(isSavedAGameMove('top',another,saved),true);
+});
+
+test('Russian tie quick stars normalize to offense and imported duplicates are not offered twice',()=>{
+ const move={label:'Russian tie',intent:'defense'};
+ let saved=toggleMoveFavorite({},'standing',move);
+ const resolved={label:'Russian tie (two-on-one)',intent:'offense'};
+ assert.equal(isSavedAGameMove('standing',resolved,saved),true);
+ assert.deepEqual(toggleMoveFavorite(saved,'standing',resolved),{});
+ saved=sanitizeFavorites({standing:{offense:resolved.label,stars:[move,{...move,label:''},null]}});
+ assert.equal(moveOptions('standing',saved).filter(x=>x.favorite).length,1);
 });
