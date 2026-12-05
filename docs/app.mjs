@@ -787,7 +787,7 @@ async function openRecap(trigger){
   if(!recapDialog.open||activePoster!==poster)return;
   const canvas=document.createElement('canvas');
   canvas.setAttribute('role','img');
-  canvas.setAttribute('aria-label',`Path to ${recap.finish}. ${plan.count} planned ${plan.count===1?'exchange':'exchanges'}.`);
+  canvas.setAttribute('aria-label',`Path to ${recap.finish} from ${recap.start}. ${plan.count} planned ${plan.count===1?'exchange':'exchanges'}.`);
   if(!paintRecapPoster(recap,plan,canvas,image))throw Error('Poster unavailable');
   recapGraphic.replaceChildren(canvas);
   const blob=await slideBlob(canvas);

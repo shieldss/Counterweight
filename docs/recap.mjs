@@ -77,7 +77,7 @@ export function recapHeading(ctx,finish,width,hero){
   }
   if(line)lines.push(line.trimEnd());
   const gap=Math.ceil(size*1.03),y=130+size;
-  if(lines.length<=3&&y+gap*(lines.length-1)<=hero-29)return {lines,size,gap,y};
+  if(lines.length<=3&&y+gap*(lines.length-1)<=hero-54)return {lines,size,gap,y};
  }
  return {lines:[String(finish)],size:10,gap:12,y:121};
 }
@@ -180,10 +180,10 @@ export function paintRecapPoster(recap,plan,canvas,art){
   text(line,y*.085,y,heading.size,950,white,515);
  });
  ctx.restore();
+ const subtitleY=heading.y+heading.gap*(heading.lines.length-1)+34;
+ fit('from '+recap.start,58,subtitleY,760,hero>=365?30:25,17,800,mint);
  pline([[56,hero+9],[252,hero+9],[269,hero-8],[1024,hero-8]],'#365666',2);
- rect(56,hero+25,106,34,'#254c48');
- text('START',72,hero+49,18,900,mint);
- fit(recap.start,177,hero+50,620,26,17,800,white);
+ text('PLANNED PATH',56,hero+49,18,900,mint);
  text(pad(count)+' '+(count===1?'EXCHANGE':'EXCHANGES'),846,hero+49,17,850,dim,178);
  const last=cells.at(-1);
  const small=columns===3;

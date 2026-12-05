@@ -46,7 +46,7 @@ test('poster heading fits the selected submission, including a long custom name'
   for(const hero of [258,320,555]){
    const {lines,size,y,gap}=recapHeading(ctx,name,515,hero);
    assert.equal(lines.join('').replace(/\s/g,''),name.replace(/\s/g,''));
-   assert.ok(lines.length<=3&&y+gap*(lines.length-1)<=hero-29);
+   assert.ok(lines.length<=3&&y+gap*(lines.length-1)<=hero-54);
    assert.ok(lines.every(x=>ctx.measureText(x).width<=515));
    assert.ok(size>=10);
   }
