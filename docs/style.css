@@ -302,9 +302,6 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .recap-exchange.recap-final::before{background:var(--success-ink)}
 
 .submission-stars{border-top:1px solid var(--line);margin-top:15px;padding-top:13px}
-.submission-star{width:44px;height:44px;flex:none;padding:0;font-size:1.23rem}
-.submission-star span{display:inline}
-.submission-star[aria-pressed=true]{color:var(--lime);background:var(--accent-surface);border-color:var(--accent-line)}
 
 /* Settings opens as a directory; a selected section replaces its menu. */
 .settings-menu-heading{margin:4px 0 16px}
@@ -436,8 +433,17 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 
 /* The star is its own target: it never selects the move or ends the plan. */
 .star-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:3px;align-items:stretch;min-width:0}
-.quick-star{display:inline-grid;place-items:center;width:44px;height:44px;align-self:center;padding:0;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-size:1.25rem;line-height:1}
-.quick-star[aria-pressed=true]{background:#ffda79;color:#352503;border-color:#ffda79}
+:is(.quick-star,.submission-star){
+ display:inline-grid;place-items:center;flex:none;align-self:center;width:44px;height:44px;
+ padding:0;border:0;background:transparent;color:var(--star-ink,light-dark(#795000,#ffda79));line-height:1
+}
+:is(.quick-star,.submission-star) svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;pointer-events:none}
+:is(.quick-star,.submission-star)[aria-pressed=true] svg{fill:#ffda79}
+.match-flow :is(.move-bubble.mine,.recap-lanes>div:first-child){--star-ink:#ffda79}
+.match-flow .selected-follow-up{--star-ink:#795000}
+@media(forced-colors:active){
+ :is(.quick-star,.submission-star)[aria-pressed=true] svg{fill:currentColor}
+}
 :is(.recap-lanes,.exchange-lanes) .quick-star,.move-library-picker>.quick-star{display:grid;margin-top:5px}
 @media(max-width:365px){
  .current-lanes .star-row{grid-template-columns:minmax(0,1fr);gap:0}

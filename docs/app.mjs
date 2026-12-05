@@ -103,11 +103,12 @@ const avatar=(side,label)=>`<span class="player ${side}"><svg class="avatar" vie
 const aGameBadge='<span class="a-game-badge"><span aria-hidden="true">★</span> A-game</span>';
 const quickStars=()=>usesFlowchart();
 const sameMove=(a,b)=>a?.intent===b?.intent&&normalizeMove(a?.label)===normalizeMove(b?.label);
+const starIcon='<svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m12 2 3 6.4 7 .9-5.1 5 1.3 7.1-6.2-3.4-6.2 3.4 1.3-7.1-5.1-5 7-.9Z"/></svg>';
 function quickStar(from,item,submission=false){
  if(!quickStars()||!item)return '';
  const active=submission?!!item.aGame:isSavedAGameMove(from,item,state.aGame);
  const key=JSON.stringify(submission?[from,item.id]:[from,item.intent,item.label]);
- return `<button type="button" class="quick-star" data-quick-star="${html(key)}" aria-label="A-game: ${html(item.label)}" title="${active?'Remove from':'Add to'} A-game" aria-pressed="${active}"><span aria-hidden="true">${active?'★':'☆'}</span></button>`;
+ return `<button type="button" class="quick-star" data-quick-star="${html(key)}" aria-label="A-game: ${html(item.label)}" title="${active?'Remove from':'Add to'} A-game" aria-pressed="${active}">${starIcon}</button>`;
 }
 function starRow(action,from,item,submission=false){
  const star=quickStar(from,item,submission);
@@ -427,7 +428,7 @@ function submissionSettings(){
 function submissionStars(){
  return ` <section class="submission-stars"><h3>A-game submissions</h3><p class="small muted">Star the finishes you want at the top of this position’s list.</p>
  <label class="input space">Position for A-game submissions<select data-finish-star-position>${positionOptions(finishStarPosition)}</select></label>
- ${finishesAt(finishStarPosition).length?`<ul class="saved-submissions" aria-label="A-game submission choices">${finishesAt(finishStarPosition).map(x=>`<li><div><strong>${html(x.label)}</strong><span class="small muted">${x.custom?'Custom':'Built-in'}</span></div><button class="soft submission-star" type="button" data-finish-star="${html(x.id)}" aria-label="A-game: ${html(x.label)}" aria-pressed="${!!x.aGame}"><span aria-hidden="true">${x.aGame?'★':'☆'}</span></button></li>`).join('')}</ul>`:'<p class="muted small space">No submissions here yet. Add a custom finish above.</p>'}</section>`;
+ ${finishesAt(finishStarPosition).length?`<ul class="saved-submissions" aria-label="A-game submission choices">${finishesAt(finishStarPosition).map(x=>`<li><div><strong>${html(x.label)}</strong><span class="small muted">${x.custom?'Custom':'Built-in'}</span></div><button class="submission-star" type="button" data-finish-star="${html(x.id)}" aria-label="A-game: ${html(x.label)}" aria-pressed="${!!x.aGame}">${starIcon}</button></li>`).join('')}</ul>`:'<p class="muted small space">No submissions here yet. Add a custom finish above.</p>'}</section>`;
 }
 function refreshSubmissionStars(selector){
  const section=$('.submission-stars');if(!section)return;
