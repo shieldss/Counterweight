@@ -169,3 +169,6 @@
 .timeline-finish{border-color:#5a836d;background:#23372f}
 .timeline-finish::before{background:#94dcb1}
 .timeline-finish h3{margin:4px 0}
+
+.editor-reference-picker{margin-top:12px;padding:9px;border:1px dashed var(--line);border-radius:10px}
+.editor-reference-picker p{margin-top:5px}

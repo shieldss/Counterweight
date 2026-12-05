@@ -45,3 +45,24 @@ test('unknown custom moves show only manual outcomes, and legacy saved branches 
  assert.equal(currentPosition('top',[legacy,move]),'top');
  assert.deepEqual(sanitizeExchanges('top',[{...legacy,responseId:'unrecognized'}]),[]);
 });
+
+test('custom favorites can adopt researched defenses without guessing successful landings',async()=>{
+ const {defenseReference,moveOptions,sanitizeFavorites}=await import('../docs/planner.mjs');
+ const aGame=sanitizeFavorites({top:{offense:'My pressure pass',offenseReference:' weave PASS ',defense:'My custom reset',defenseReference:'Hook sweep'},side:{offense:'My pin',offenseReference:'Weave pass'}});
+ assert.equal(defenseReference('top',' weave PASS '),'Weave pass');
+ assert.equal(aGame.top.offenseReference,'Weave pass');
+ assert.equal(aGame.top.defenseReference,undefined);
+ assert.equal(aGame.side.offenseReference,undefined);
+ const move=moveOptions('top',aGame).find(x=>x.key==='offense-favorite');
+ assert.equal(move.label,'My pressure pass');
+ const r=responseChoices('top',move);
+ assert.equal(r.reference,'Weave pass');
+ assert.deepEqual(r.counters,researchedCounters('top','Weave pass'));
+ assert.deepEqual(r.successes,[]);
+ const old={from:'top',label:move.label,intent:'offense',responseId:r.counters[0].id};
+ assert.deepEqual(sanitizeExchanges('top',[old]),[old]);
+ const catalog=responseChoices('top',{label:'Backstep pass',intent:'offense',reference:'Weave pass'});
+ assert.equal(catalog.reference,'');
+ assert.deepEqual(catalog.counters,researchedCounters('top','Backstep pass'));
+ assert.equal(sanitizeFavorites({top:{offense:'Backstep pass',offenseReference:'Weave pass'}}).top.offenseReference,undefined);
+});
