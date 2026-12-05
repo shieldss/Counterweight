@@ -306,3 +306,17 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .submission-star{width:44px;height:44px;flex:none;padding:0;font-size:1.23rem}
 .submission-star span{display:inline}
 .submission-star[aria-pressed=true]{color:var(--lime);background:var(--accent-surface);border-color:var(--accent-line)}
+
+/* Settings opens as a directory; a selected section replaces its menu. */
+.settings-menu-heading{margin:4px 0 16px}
+.settings-menu-heading h2{font-size:clamp(1.7rem,4vw,2.2rem);margin:3px 0 4px}
+.settings-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.settings-link{display:grid;grid-template-columns:40px minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:72px;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:11px}
+.settings-link strong,.settings-link small{display:block}
+.settings-link small{color:var(--muted);margin-top:3px;line-height:1.35}
+.settings-icon,.settings-chevron{display:grid;place-items:center}
+.settings-icon{width:40px;height:40px;border-radius:10px;color:var(--lime);background:var(--accent-surface)}
+.settings-chevron{color:var(--muted)}
+.settings-chevron svg,.settings-back svg{width:17px;height:17px}
+.settings-back{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0 0 12px}
+@media(max-width:575px){.settings-links{grid-template-columns:1fr}.settings-link{min-height:64px}}
