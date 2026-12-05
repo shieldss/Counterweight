@@ -34,7 +34,7 @@ function advancingMoves(from,favorites,present){
   return successChoices(from,move.sourceLabel??move.label)
    .filter(landing=>isProgression(from,landing.to))
    .map(landing=>({label:move.label,intent:move.intent,to:landing.to,responseId:landing.id,
-    ...(move.favorite?{favorite:true}:{}),...(move.sourceLabel?{sourceLabel:move.sourceLabel}:{}),...(move.reference?{reference:move.reference}:{})}));
+    ...(move.favorite?{favorite:true}:{}),...(move.followUps?{followUps:move.followUps}:{}),...(move.sourceLabel?{sourceLabel:move.sourceLabel}:{}),...(move.reference?{reference:move.reference}:{})}));
  });
 }
 

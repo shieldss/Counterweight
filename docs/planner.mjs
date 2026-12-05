@@ -157,6 +157,10 @@ export function savedResponse(step){
   }
   return successChoices(step.from,cleanMove(step.sourceLabel)||step.label).find(r=>r.id===step.responseId);
  }
+ if(step?.responseId?.startsWith?.('success-followup:')){
+  const to=step.responseId.slice('success-followup:'.length);
+  return positionFor(to)?{label:(to===step.from?'You continue in ':'You reach ')+positionLabel(to)+'.',to}:null;
+ }
  if(step?.responseId?.startsWith?.('success-manual:')){
   const to=step.responseId.slice('success-manual:'.length);
   return positionFor(to)?{label:'Successful landing selected by you',to}:null;
