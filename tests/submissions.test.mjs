@@ -67,3 +67,15 @@ test('custom submissions are scoped, deduplicated, and remain readable in an arc
  assert.equal(timelineFinish([snapshot]).label,'My side finish');
  assert.deepEqual(sanitizeExchanges('top',[{...snapshot,from:'side'}]),[]);
 });
+
+test('A-game finish flags are independent per position and ordered above unstarred options',async()=>{
+ const {sanitizeSubmissionAGame}=await import('../docs/submissions.mjs');
+ const personal={id:'11111111-2222-4444-8888-123456789012',position:'side',label:'My finish'};
+ const id='custom-submission:'+personal.id;
+ const flags=sanitizeSubmissionAGame({side:[id,id,'submission:kimura','submission:rearNaked'],
+  'scarf-top':['submission:legAmericana'],standing:['submission:americana']},[personal]);
+ assert.deepEqual(flags,{side:[id,'submission:kimura'],'scarf-top':['submission:legAmericana']});
+ assert.deepEqual(submissionOptions('side',[personal],flags).slice(0,2).map(s=>[s.id,s.aGame]),
+  [[id,true],['submission:kimura',true]]);
+ assert.equal(submissionOptions('north-top',[personal],flags).find(x=>x.id==='submission:kimura').aGame,undefined);
+});

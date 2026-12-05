@@ -46,8 +46,24 @@ export function sanitizeCustomSubmissions(value){
  }
  return entries;
 }
-export function submissionOptions(from,custom=[]){
+function availableSubmissions(from,custom){
  return [...custom.filter(x=>x.position===from).map(({id,label})=>({id:'custom-submission:'+id,label,custom:true})),...builtIns(from)];
+}
+export function sanitizeSubmissionAGame(value,custom=[]){
+ if(!value||typeof value!=='object'||Array.isArray(value))return {};
+ const flags={};
+ for(const [position,ids] of Object.entries(value)){
+  if(!positionFor(position)||!Array.isArray(ids))continue;
+  const allowed=new Set(availableSubmissions(position,custom).map(x=>x.id));
+  const valid=[...new Set(ids.filter(x=>allowed.has(x)))];
+  if(valid.length)flags[position]=valid;
+ }
+ return flags;
+}
+export function submissionOptions(from,custom=[],favorites={}){
+ const picked=new Set(Array.isArray(favorites[from])?favorites[from]:[]);
+ return availableSubmissions(from,custom).map(option=>picked.has(option.id)?{...option,aGame:true}:option)
+  .sort((a,b)=>Number(!!b.aGame)-Number(!!a.aGame));
 }
 export function archivedCustomFinish(step){
  const id=step?.responseId, label=cleanSubmissionName(step?.label);

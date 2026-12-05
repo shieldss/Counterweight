@@ -304,3 +304,8 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .recap-exchange{position:relative}
 .recap-exchange::before{content:"";position:absolute;left:-13px;top:21px;width:8px;height:8px;background:var(--lime);border-radius:50%}
 .recap-exchange.recap-final::before{background:var(--success-ink)}
+
+.submission-stars{border-top:1px solid var(--line);margin-top:15px;padding-top:13px}
+.submission-star{width:44px;height:44px;flex:none;padding:0;font-size:1.23rem}
+.submission-star span{display:inline}
+.submission-star[aria-pressed=true]{color:var(--lime);background:var(--accent-surface);border-color:var(--accent-line)}
