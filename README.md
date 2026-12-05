@@ -34,3 +34,5 @@ Use **Browse position moves** to rehearse any catalog move without replacing a f
 The **Submissions** menu appears in the **Your moves** lane at positions with listed no-gi finishes. Selecting one records a sport submission finish and ends that timeline. Use **Back one step** or **Restart from step** to try a different branch. These are names for practice plans, not instructions or a ruleset legality check.
 
 Under **10th Planet positions**, choose Lockdown, Rubber Guard, or the Truck as a starting point, or reach them from the matching moves in the timeline. Rubber Guard includes named variants such as Mission Control, New York, Chill Dog, and Invisible Collar. The corresponding submission menus include Electric Chair, Gogoplata, Twister, and Banana Split. Always match the finish to the agreed ruleset.
+
+For a custom offense or defense favorite, use **Use defenses from** in **Settings → My A-game** to select a similar catalog move at the same position. The matchup and A-game flow use that move’s counter choices while retaining the custom name. This does not guess landings or submission results for a custom move.

@@ -1,7 +1,7 @@
 import {submissionOptions} from './submissions.mjs';
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
-import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,savedResponse,currentPosition,sanitizeTimelines,timelineFinish} from './planner.mjs';
+import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,defenseReferences,defenseReference,savedResponse,currentPosition,sanitizeTimelines,timelineFinish} from './planner.mjs';
 import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds,backupSnapshot} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
@@ -108,7 +108,7 @@ function timeline(w=null){
  ${submissions.length?`<details class="move-library submission-library"><summary>Submissions (${submissions.length})</summary><p class="muted small">Select a ruleset-appropriate finish to end this plan.</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${html(item.label)}</button>`).join('')}</div></details>`:''}</div>
  <div class="move-bubble theirs outcomes-lane"><h3 id="reaction-heading" tabindex="-1">Opponent options</h3>${responses?
  `<p class="small muted">After <strong>${html(pending.label)}</strong></p>
- ${research?`<h4 class="counter-heading">Opponent counters</h4><div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
+ ${research?`<h4 class="counter-heading">Opponent counters</h4>${responses.reference?`<p class="small muted">Based on <strong>${html(responses.reference)}</strong></p>`:''}<div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
  <div class="success-branch"><h4>✓ Move successful</h4>
  ${responses.successes.length?`<div class="turn-options">${responses.successes.map(r=>responseButton(r,true)).join('')}</div>`:''}
  ${!responses.successes.length?`<label class="input">Choose where you landed<select data-success-landing><option value="">Choose a position…</option>${positionOptions('')}</select></label><button class="turn-button success-button" type="button" data-action="confirm-landing" disabled>Record successful landing</button>`:''}</div>
@@ -148,8 +148,12 @@ function favoriteSelect(intent,id){
  const custom=!!saved&&!seen.has(saved);
  const markup=grouped.filter(([,entries])=>entries.length).map(([name,entries])=>`<optgroup label="${html(name)}">${entries.map(x=>`<option value="move:${html(x)}"${selected(saved===x)}>${html(x)}</option>`).join('')}</optgroup>`).join('');
  const isOffense=intent==='offense';
+ const match=state.aGame[id]?.[intent+'Reference']??'';
+ const showReference=!!saved&&!defenseReference(id,saved);
+ const referenceGroups=defenseReferences(id).map(({group,labels})=>`<optgroup label="${html(group)}">${labels.map(label=>`<option value="${html(label)}"${selected(label===match)}>${html(label)}</option>`).join('')}</optgroup>`).join('');
  return `<section class="editor-move ${intent}"><div class="editor-move-heading"><span class="move-symbol">${pickIcon(intent)}</span><div><h4>${isOffense?'Offense':'Defense'}</h4><p class="small muted">${isOffense?'How you want to advance.':'How you want to stay safe or recover.'}</p></div></div>
  <label class="input">Favorite ${intent} move<select name="${intent}" data-favorite-select><option value="">Use suggested move</option>${markup}<option value="__custom"${selected(custom)}>Enter a custom move…</option></select></label><label class="input space" ${custom?'':'hidden'}>Custom ${intent} move<input name="${intent}Custom" maxlength="80" value="${custom?html(saved):''}" ${custom?'required':'disabled'}></label>
+ <div class="editor-reference-picker" data-reference-picker="${intent}" ${showReference?'':'hidden'}><label class="input">Use defenses from<select name="${intent}Reference" ${showReference?'':'disabled'}><option value="">None · choose outcomes manually</option>${referenceGroups}</select></label><p class="small muted">Optional. Pick a similar move from this position. Your custom name stays the same.</p></div>
  <div class="editor-preview"><span class="eyebrow" data-preview-kind="${intent}">${saved?'Favorite':'Suggested'}</span><b data-preview-value="${intent}">${html(saved||suggested)}</b></div></section>`;
 }
 function aGameEditor(){
@@ -378,6 +382,7 @@ content.addEventListener('change',async e=>{
   }
   return;
  }
+ if(t.matches('[data-reference-picker] select')){previewFavorite(t.form,t.name.replace(/Reference$/, ''));return;}
  if(t.matches('[data-favorite-select]')){
   const input=t.form.elements[t.name+'Custom'],custom=t.value==='__custom';
   input.closest('label').hidden=!custom;input.disabled=!custom;input.required=custom;
@@ -433,6 +438,8 @@ content.addEventListener('submit',e=>{
   const chosen=fields.get(intent);
   patch[intent]=cleanMove(chosen==='__custom'?fields.get(intent+'Custom'):String(chosen??'').slice(5));
   if(chosen==='__custom'&&!patch[intent]){notice('Enter a move name or use the suggestion.');return;}
+  const reference=defenseReference(editorPosition,fields.get(intent+'Reference'));
+  if(reference)patch[intent+'Reference']=reference;
  }
  let latest=state.aGame;
  try{const saved=readSetup(localStorage,SETUP_KEY);if(Object.hasOwn(saved,'aGame'))latest=sanitizeFavorites(saved.aGame);}catch{}
@@ -444,6 +451,10 @@ function previewFavorite(form,intent){
  const option=form.elements[intent].value;
  const custom=option==='__custom';
  const value=custom?cleanMove(form.elements[intent+'Custom'].value):option.slice(5);
+ const picker=form.querySelector('[data-reference-picker="'+intent+'"]');
+ const show=!!option&&!defenseReference(editorPosition,value);
+ picker.hidden=!show;
+ form.elements[intent+'Reference'].disabled=!show;
  form.querySelector('[data-preview-kind="'+intent+'"]').textContent=option?'Your pick':'Suggested';
  form.querySelector('[data-preview-value="'+intent+'"]').textContent=value||(custom?'Enter a move name':positionMoves(editorPosition)[intent]);
  form.dataset.dirty='true';

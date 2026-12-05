@@ -1,6 +1,7 @@
+import {positionCatalog} from './position-catalog.mjs';
 import {submissionOptions} from './submissions.mjs';
 import {successChoices} from './success-transitions.mjs';
-import {researchedCounters,resolveCounter} from './counters.mjs';
+import {researchedCounters,resolveCounter,normalizeMove} from './counters.mjs';
 import {positionFor} from './positions.mjs';
 
 // Offense, defense, then possible opponent reactions in the order of each
@@ -52,11 +53,38 @@ export function positionMoves(id){
  const t=tactics[id];
  return t?{offense:t[0],defense:t[1]}:null;
 }
+export function defenseReferences(id){
+ const base=positionMoves(id);
+ if(!base)return [];
+ const seen=new Set();
+ return intentions.flatMap(intent=>[{
+  group:(intent==='offense'?'Offense':'Defense')+' · Starter',
+  labels:[base[intent]],
+ },...(positionCatalog[id]?.[intent]??[]).map(([group,labels])=>({group:(intent==='offense'?'Offense':'Defense')+' · '+group,labels}))]
+ ).map(({group,labels})=>({group,labels:labels.filter(label=>{
+  const key=normalizeMove(label);
+  if(seen.has(key)||!researchedCounters(id,label).length)return false;
+  seen.add(key);return true;
+ })})).filter(x=>x.labels.length);
+}
+export function defenseReference(id,value){
+ const key=normalizeMove(cleanMove(value));
+ if(!key)return '';
+ return defenseReferences(id).flatMap(x=>x.labels).find(label=>normalizeMove(label)===key)??'';
+}
 export function sanitizeFavorites(value){
  const result={};
  for(const id of Object.keys(tactics)){
   const offense=cleanMove(value?.[id]?.offense), defense=cleanMove(value?.[id]?.defense);
-  if(offense||defense)result[id]={offense,defense};
+  if(!offense&&!defense)continue;
+  result[id]={offense,defense};
+  for(const intent of intentions){
+   const label=result[id][intent], key=intent+'Reference';
+   if(label&&!researchedCounters(id,label).length){
+    const reference=defenseReference(id,value?.[id]?.[key]);
+    if(reference)result[id][key]=reference;
+   }
+  }
  }
  return result;
 }
@@ -66,7 +94,8 @@ export function moveOptions(id, favorites){
  return intentions.flatMap(intent=>{
   const standard=base[intent], favorite=cleanMove(favorites?.[id]?.[intent]);
   if(!favorite)return [{key:intent,intent,label:standard,favorite:false}];
-  return [{key:intent+'-favorite',intent,label:favorite,favorite:true},
+  const reference=defenseReference(id,favorites?.[id]?.[intent+'Reference']);
+  return [{key:intent+'-favorite',intent,label:favorite,favorite:true,...(reference?{reference}:{})},
    ...(favorite.toLowerCase()===standard.toLowerCase()?[]:[{key:intent,intent,label:standard,favorite:false}])];
  });
 }
@@ -82,9 +111,11 @@ export function reactionOptions(id,intent,cues=[]){
  return [...rows.slice(first,first+1),...rows.filter(x=>x.index!==first)];
 }
 export function responseChoices(from,move,cues=[]){
- const counters=researchedCounters(from,move.label);
+ const own=researchedCounters(from,move.label);
+ const reference=!own.length?defenseReference(from,move.reference):'';
+ const counters=reference?researchedCounters(from,reference):own;
  const outcomes=reactionOptions(from,move.intent,cues).map(r=>({...r,id:`position:${r.index}`}));
- return {successes:successChoices(from,move.label),counters,outcomes};
+ return {successes:successChoices(from,move.label),counters,outcomes,reference};
 }
 export function savedResponse(step){
  if(step?.responseId?.startsWith?.('submission:')){
