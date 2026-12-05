@@ -190,3 +190,5 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .reset-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
 .reset-actions button{min-height:44px}
 .reset-confirm{border-color:#a77867;background:#4b302a;color:#ffdfd4}
+
+.a-game-badge{display:table;max-width:100%;margin-top:5px;padding:2px 6px;border:1px solid #788c52;border-radius:99px;background:#33432b;color:#e6faab;font-size:.73rem;font-weight:800;line-height:1.25}
