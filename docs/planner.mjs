@@ -135,11 +135,12 @@ export function reactionOptions(id,intent,cues=[]){
  return [...rows.slice(first,first+1),...rows.filter(x=>x.index!==first)];
 }
 export function responseChoices(from,move,cues=[],opponent=null){
- const own=researchedCounters(from,move.label);
+ const name=cleanMove(move.sourceLabel)||move.label;
+ const own=researchedCounters(from,name);
  const reference=!own.length?defenseReference(from,move.reference):'';
  const counters=prioritizeCounters(reference?researchedCounters(from,reference):own,opponent);
- const outcomes=(legMove(from,move.label)||from==='standing'&&isRussianTie(move.label)?[]:reactionOptions(from,move.intent,cues)).map(r=>({...r,id:`position:${r.index}`}));
- return {successes:successChoices(from,move.label),counters,outcomes,reference};
+ const outcomes=(legMove(from,name)||from==='standing'&&isRussianTie(name)?[]:reactionOptions(from,move.intent,cues)).map(r=>({...r,id:`position:${r.index}`}));
+ return {successes:successChoices(from,name),counters,outcomes,reference};
 }
 export function savedResponse(step){
  if(step?.responseId?.startsWith?.('custom-submission:'))return archivedCustomFinish(step);
@@ -154,7 +155,7 @@ export function savedResponse(step){
   if(step.responseId==='success:bottom'&&['bottom','seated'].includes(step.from)&&cleanMove(step.label).toLowerCase()==='lockdown'){
    return {id:step.responseId,label:'You established the half-guard connection.',to:'bottom'};
   }
-  return successChoices(step.from,step.label).find(r=>r.id===step.responseId);
+  return successChoices(step.from,cleanMove(step.sourceLabel)||step.label).find(r=>r.id===step.responseId);
  }
  if(step?.responseId?.startsWith?.('success-manual:')){
   const to=step.responseId.slice('success-manual:'.length);
@@ -178,6 +179,7 @@ export function sanitizeExchanges(start,value){
   if(!response||!positionFor(response.to))break;
   const intent=correctMoveIntent(from,label,step.intent);
   const entry=typeof step.responseId==='string'?{from,label,intent,responseId:step.responseId}:{from,label,intent,reaction:response.index};
+  if(step.responseId?.startsWith('success:')&&cleanMove(step.sourceLabel))entry.sourceLabel=cleanMove(step.sourceLabel);
   if(typeof step.aGame==='boolean')entry.aGame=step.aGame;
   result.push(entry);
   if(response.terminal)break;
