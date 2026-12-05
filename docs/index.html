@@ -17,6 +17,12 @@
 </main>
 <dialog id="round"><form id="logform"><div class="dialog-top"><h2>Log a round</h2><button class="subtle" type="button" id="logclose" aria-label="Close round log">Close</button></div><div id="logfields"></div><div id="logerror" role="alert"></div><button class="primary" type="submit">Save round</button></form></dialog>
 <dialog id="clear-timeline-dialog" aria-labelledby="clear-timeline-title" aria-describedby="clear-timeline-note"><form method="dialog"><h2 id="clear-timeline-title">Clear this timeline?</h2><p id="clear-timeline-note" class="muted space"></p><div class="reset-actions"><button class="soft" value="cancel" autofocus>Cancel</button><button class="soft reset-confirm" value="clear">Clear timeline</button></div></form></dialog>
+<dialog id="recap-dialog" class="recap-dialog" aria-labelledby="recap-dialog-title">
+ <header class="dialog-top"><div><h2 id="recap-dialog-title">Share recap</h2><p class="small muted">Instagram-ready · 4:5 portrait</p></div><form method="dialog"><button class="subtle" type="submit" autofocus>Close</button></form></header>
+ <figure id="recap-graphic" class="recap-preview"></figure>
+ <div class="recap-share"><button class="primary" type="button" data-action="share-recap" data-recap-export disabled>Share image</button><button class="soft" type="button" data-action="save-recap" data-recap-export disabled>Save PNG</button></div>
+ <p id="recap-status" class="small muted" role="status"></p>
+</dialog>
 <noscript>Counterweight needs JavaScript to show the playbook and save rounds.</noscript>
 <script type="module" src="./app.mjs"></script>
 </body></html>

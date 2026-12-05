@@ -46,6 +46,27 @@ export function layoutRecap(recap){
  })};
 }
 
+// Keep the complete submission name even for long custom names.
+export function recapHeading(ctx,finish,width,hero){
+ const glyphs=Array.from(String(finish));
+ for(let size=hero>=365?79:68;size>=10;size--){
+  font(ctx,950,size);
+  const lines=[];let line='';
+  for(const char of glyphs){
+   if(line&&ctx.measureText(line+char).width>width){
+    const space=line.lastIndexOf(' ');
+    if(space>0&&space>=line.length*.56){lines.push(line.slice(0,space));line=line.slice(space+1);}
+    else{lines.push(line.trimEnd());line='';}
+   }
+   if(line||char!==' ')line+=char;
+  }
+  if(line)lines.push(line.trimEnd());
+  const gap=Math.ceil(size*1.03),y=130+size;
+  if(lines.length<=3&&y+gap*(lines.length-1)<=hero-29)return {lines,size,gap,y};
+ }
+ return {lines:[String(finish)],size:10,gap:12,y:121};
+}
+
 export function paintRecapPoster(recap,plan,canvas,art){
  const ctx=canvas.getContext('2d');
  if(!ctx||!plan)return false;
@@ -100,12 +121,14 @@ export function paintRecapPoster(recap,plan,canvas,art){
  for(let i=0;i<5;i++)pline([[58+i*17,hero-23],[68+i*17,hero-38]],i<3?mint:'#365666',2);
  rect(57,39,6,26,mint);
  text('COUNTERWEIGHT   /   NO-GI PLAYBOOK',78,59,20,800,mint);
- const size=hero>=365?83:67;
- ctx.save();ctx.translate(51,0);ctx.transform(1,0,-.10,1,0,0);
- text('ROLL',12+size*.11,65+size,size,950,white);
- text('REHEARSAL',12+size*.21,61+size*1.91,size,950,white);
+ const heading=recapHeading(ctx,recap.finish,515,hero);
+ ctx.save();ctx.translate(58,0);ctx.transform(1,0,-.085,1,0,0);
+ text('Path to',21,119,hero>=365?57:49,950,mint);
+ heading.lines.forEach((line,i)=>{
+  const y=heading.y+heading.gap*i;
+  text(line,y*.085,y,heading.size,950,white,515);
+ });
  ctx.restore();
- if(hero>=365)text('THE PLANNED ROUTE, STEP BY STEP',60,118+size*1.91,18,800,dim);
  pline([[56,hero+9],[252,hero+9],[269,hero-8],[1024,hero-8]],'#365666',2);
  rect(56,hero+25,106,34,'#254c48');
  text('START',72,hero+49,18,900,mint);

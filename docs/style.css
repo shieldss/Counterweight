@@ -295,7 +295,6 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .recap-hero .recap-title h3{font-size:clamp(1.55rem,5vw,2.45rem)}
 .recap-preview{margin:0 auto 17px;width:min(100%,550px)}
 .recap-preview canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;border-radius:14px;border:1px solid var(--line);background:var(--base)}
-.recap-path-heading{margin:8px 0 10px}
 .recap-path{position:relative;padding-inline-start:11px}
 .recap-path::before{content:"";position:absolute;left:1px;inset-block:20px 18px;width:2px;border-radius:2px;background:linear-gradient(var(--accent-line),var(--success-line))}
 .recap-exchange{position:relative}
@@ -320,3 +319,12 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .settings-chevron svg,.settings-back svg{width:17px;height:17px}
 .settings-back{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0 0 12px}
 @media(max-width:575px){.settings-links{grid-template-columns:1fr}.settings-link{min-height:64px}}
+
+.recap-path-head .primary{min-height:44px;padding:7px 12px}
+.recap-dialog{width:min(calc(100% - 20px),550px);max-height:calc(100dvh - 20px)}
+.recap-dialog .recap-preview{width:min(100%,max(150px,calc((100dvh - 160px)*.8)));margin:0 auto 12px}
+.recap-dialog .recap-preview:empty{display:none}
+.recap-dialog .recap-share .primary{width:auto;margin:0}
+.recap-dialog .recap-share button{flex:1 1 auto}
+.recap-dialog button:disabled{opacity:.5;cursor:default}
+#recap-status:not(:empty){margin-top:8px}

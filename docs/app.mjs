@@ -118,10 +118,8 @@ function completedTimeline(recap,steps){
  <div class="recap-meta"><div><span class="eyebrow">STARTING POSITION</span><b>${html(recap.start)}</b></div><div><span class="eyebrow">EXCHANGES</span><b>${String(count).padStart(2,'0')}</b></div></div>
  </header>
  <div class="recap-body">
- <div class="recap-path-head"><h3>Share preview <span class="small muted">· 4:5 portrait</span></h3><div class="recap-share">
- <button type="button" class="primary" data-action="share-recap">Share recap</button><button type="button" class="soft" data-action="save-recap">Save PNG</button></div></div>
- <figure class="recap-preview"><canvas data-recap-preview width="1080" height="1350" role="img" aria-label="Single 4:5 rehearsal poster with all ${count} exchanges. Full text follows."></canvas></figure>
- <h3 class="recap-path-heading">Follow the path</h3>
+ <div class="recap-path-head"><h3>Follow the path</h3>
+ <button type="button" class="primary" data-action="open-recap" aria-haspopup="dialog">Share recap</button></div>
  <ol class="recap-path" aria-label="Planned exchanges">${recap.exchanges.map((row,i)=>`<li class="recap-exchange ${row.terminal?'recap-final':''}">
  <div class="recap-position">${rewindIcon(i)}<span aria-hidden="true">${String(i+1).padStart(2,'0')}</span><strong>${html(row.position)}</strong></div>
  <div class="recap-lanes"><div><span class="eyebrow">Your move</span><b>${html(row.move)}</b>${row.aGame?aGameBadge:''}</div><div><span class="eyebrow">${html(row.outcome)}</span><b>${html(row.response)}</b></div></div>
@@ -344,7 +342,7 @@ function saveAppearance(patch,selector){
  if(persist({appearance}))state.appearance=appearance;
  paintAppearance();refreshAppearanceCard(selector);
 }
-systemTheme.addEventListener('change',()=>{paintAppearance();refreshRecapPreview();});
+systemTheme.addEventListener('change',()=>paintAppearance());
 let submissionEditId='',submissionEditorPosition=state.position,finishStarPosition=state.position;
 function submissionSettings(){
  const editing=state.customSubmissions.find(s=>s.id===submissionEditId);
@@ -438,7 +436,7 @@ function openSettingsSection(section,returnFocus=''){
  const target=returnFocus?$('[data-settings-section="'+returnFocus+'"]'):content.querySelector('h2');
  target?.focus({preventScroll:!returnFocus});
 }
-function render(){const wasOpen=$('#matchup-details')?.open;$('.hero').classList.toggle('hero-sr-only',state.view==='matchup'||state.view==='settings');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;refreshRecapPreview();}
+function render(){const wasOpen=$('#matchup-details')?.open;$('.hero').classList.toggle('hero-sr-only',state.view==='matchup'||state.view==='settings');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;}
 function radio(name,value,label,chosen){return `<label class="option"><input type="radio" name="${name}" value="${html(value)}"${checked(chosen===value)}>${html(label)}</label>`;}
 function renderLog(k,status='',response='',outcome=''){
  const c=cues[k];
@@ -505,7 +503,10 @@ clearTimelineDialog.addEventListener('close',()=>{
  draft=null;restart=null;render();$('#turn-heading')?.focus();
  notice('Timeline cleared. Matchup settings kept.');
 });
-let exportingRecap=false, activePoster=null, artwork=null, artworkRequest=null;
+const recapDialog=$('#recap-dialog'), recapGraphic=$('#recap-graphic'), recapStatus=$('#recap-status');
+const recapExportButtons=[...recapDialog.querySelectorAll('[data-recap-export]')];
+let exportingRecap=false, activePoster=null, artwork=null, artworkRequest=null, recapTrigger=null;
+function recapExportsDisabled(disabled){recapExportButtons.forEach(button=>{button.disabled=disabled;});}
 function recapArtwork(){
  if(!artworkRequest)artworkRequest=loadRecapArtwork().then(image=>{
   if(image)artwork=image;
@@ -514,19 +515,39 @@ function recapArtwork(){
  });
  return artworkRequest;
 }
-function refreshRecapPreview(){
- const canvas=$('[data-recap-preview]');
- activePoster=null;
- if(!canvas)return;
+async function openRecap(trigger){
+ if(recapDialog.open)return;
  const recap=makeRecap(planStart(),planSteps(),state.aGame);
  const plan=layoutRecap(recap);
  if(!plan)return;
- activePoster={recap,plan};
- paintRecapPoster(recap,plan,canvas,artwork);
- if(!artwork)void recapArtwork().then(image=>{
-  if(image&&canvas.isConnected&&activePoster?.plan===plan)paintRecapPoster(recap,plan,canvas,image);
- });
+ const poster={recap,plan,file:null};
+ activePoster=poster;recapTrigger=trigger;
+ recapStatus.textContent='Preparing the poster…';
+ recapExportsDisabled(true);
+ recapDialog.showModal();
+ try{
+  const image=artwork??await recapArtwork();
+  if(!recapDialog.open||activePoster!==poster)return;
+  const canvas=document.createElement('canvas');
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',`Path to ${recap.finish}. ${plan.count} planned ${plan.count===1?'exchange':'exchanges'}.`);
+  if(!paintRecapPoster(recap,plan,canvas,image))throw Error('Poster unavailable');
+  recapGraphic.replaceChildren(canvas);
+  const blob=await slideBlob(canvas);
+  if(!recapDialog.open||activePoster!==poster)return;
+  poster.file=new File([blob],'counterweight-rehearsal-recap.png',{type:'image/png'});
+  recapStatus.textContent='';
+  recapExportsDisabled(false);
+ }catch{
+  if(recapDialog.open&&activePoster===poster)recapStatus.textContent='Could not prepare the poster. Close this preview and try again.';
+ }
 }
+recapDialog.addEventListener('close',()=>{
+ if(recapDialog.open)return;
+ activePoster=null;recapGraphic.replaceChildren();recapStatus.textContent='';
+ if(recapTrigger?.isConnected)recapTrigger.focus({preventScroll:true});
+ recapTrigger=null;
+});
 function downloadRecap(blob,filename){
  const url=URL.createObjectURL(blob), link=document.createElement('a');
  link.href=url;link.download=filename;
@@ -534,21 +555,18 @@ function downloadRecap(blob,filename){
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 async function exportRecap(useShare){
- if(!activePoster||exportingRecap)return;
+ const poster=activePoster, file=poster?.file;
+ if(!file||!recapDialog.open||exportingRecap)return;
  exportingRecap=true;
- const {recap,plan}=activePoster;
  try{
-  const canvas=document.createElement('canvas');
-  const image=artwork??await recapArtwork();
-  if(!paintRecapPoster(recap,plan,canvas,image))throw Error('Poster unavailable');
-  const file=new File([await slideBlob(canvas)],'counterweight-rehearsal-recap.png',{type:'image/png'});
   if(useShare&&navigator.share&&navigator.canShare?.({files:[file]})){
-   try{await navigator.share({title:'Counterweight rehearsal recap',files:[file]});return;}
+   try{await navigator.share({title:'Path to '+poster.recap.finish,files:[file]});return;}
    catch(error){if(error?.name==='AbortError')return;}
   }
+  if(!recapDialog.open||activePoster!==poster)return;
   downloadRecap(file,file.name);
-  notice('Recap image ready to share.');
- }catch{notice('Could not create the recap image. Try again.');}
+  recapStatus.textContent='Recap image ready to share.';
+ }catch{recapStatus.textContent='Could not export the recap image. Try again.';}
  finally{exportingRecap=false;}
 }
 function commitReaction(chosen){
@@ -616,6 +634,7 @@ document.addEventListener('click',e=>{
   }
   flowStart=editorPosition;draft=null;goto('flow',false);$('#timeline-heading')?.focus();break;
  }
+ case 'open-recap':void openRecap(b);break;
  case 'share-recap':void exportRecap(true);break;
  case 'save-recap':void exportRecap(false);break;
  case 'timeline-clear':askClearTimeline();break;
