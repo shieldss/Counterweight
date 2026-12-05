@@ -1,3 +1,4 @@
+import {submissionOptions} from './submissions.mjs';
 import {successChoices} from './success-transitions.mjs';
 import {researchedCounters,resolveCounter} from './counters.mjs';
 import {positionFor} from './positions.mjs';
@@ -5,6 +6,9 @@ import {positionFor} from './positions.mjs';
 // Offense, defense, then possible opponent reactions in the order of each
 // position's verified transitions. These are scenarios to rehearse, not odds.
 const tactics={
+ 'lockdown-bottom':['Come on top from Lockdown','Release to regular half guard',['They lose their base and you come up in open guard','They lose their leg line and you settle side control','They clear the Lockdown but you retain half guard']],
+ 'rubber-bottom':['Establish Mission Control','Reset to a familiar guard',['They posture and you return to closed guard','They open the guard and you recover your leg line','They clear your legs and settle side control']],
+ 'truck-top':['Advance to the back','Reset without forcing control',['They turn and you follow to back control','They turn into you and you settle side control','They recover open guard']],
  standing:['Angle to a takedown entry','Reset your stance and distance',['They stay connected and play open guard','They follow you to seated guard','They sit to guard first']],
  seated:['Connect into half guard','Recover your inside position',['They come close enough to establish hooks','They step in and leave a leg available','They drive forward and make you play supine']],
  'closed-bottom':['Create an angle for a sweep','Recover an active guard',['They post and you come on top','They stand and open your guard','They retreat and give you space to sit up']],
@@ -83,7 +87,16 @@ export function responseChoices(from,move,cues=[]){
  return {successes:successChoices(from,move.label),counters,outcomes};
 }
 export function savedResponse(step){
- if(step?.responseId?.startsWith?.('success:'))return successChoices(step.from,step.label).find(r=>r.id===step.responseId);
+ if(step?.responseId?.startsWith?.('submission:')){
+  const submission=submissionOptions(step.from).find(x=>x.id===step.responseId);
+  return submission&&step.intent==='offense'&&cleanMove(step.label)===submission.label?{id:submission.id,label:'Opponent taps',to:step.from,terminal:true}:null;
+ }
+ if(step?.responseId?.startsWith?.('success:')){
+  if(step.responseId==='success:bottom'&&['bottom','seated'].includes(step.from)&&cleanMove(step.label).toLowerCase()==='lockdown'){
+   return {id:step.responseId,label:'You established the half-guard connection.',to:'bottom'};
+  }
+  return successChoices(step.from,step.label).find(r=>r.id===step.responseId);
+ }
  if(step?.responseId?.startsWith?.('success-manual:')){
   const to=step.responseId.slice('success-manual:'.length);
   return positionFor(to)?{label:'Successful landing selected by you',to}:null;
@@ -106,10 +119,12 @@ export function sanitizeExchanges(start,value){
   if(!response||!positionFor(response.to))break;
   if(typeof step.responseId==='string')result.push({from,label,intent:step.intent,responseId:step.responseId});
   else result.push({from,label,intent:step.intent,reaction:response.index});
+  if(response.terminal)break;
   from=response.to;
  }
  return result;
 }
+export const timelineFinish=steps=>savedResponse(steps.at(-1))?.terminal?steps.at(-1):null;
 export function currentPosition(start,steps){
  const last=steps.at(-1);
  return last?savedResponse(last)?.to??start:start;

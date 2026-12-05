@@ -8,6 +8,25 @@ import {positionCatalog} from './position-catalog.mjs';
 import {positionFor,positionLabel} from './positions.mjs';
 
 const routes={
+ 'lockdown-bottom':`
+ open-top,top,side:Come on top from Lockdown|Electric Chair sweep|Plan B sweep
+ bottom:Release to regular half guard|Return to regular half guard
+ shield-bottom:Recover knee-shield half guard
+ lockdown-bottom:Come up to Dogfight
+ `,
+ 'rubber-bottom':`
+ rubber-bottom:Establish Mission Control
+ closed-bottom,open-bottom:Reset to a familiar guard
+ closed-bottom:Return to closed guard
+ open-bottom:Reset to open guard
+ `,
+ 'truck-top':`
+ back-top:Advance to the back|Transition to back control
+ side:Transition to side control
+ turtle-top,open-top:Reset without forcing control
+ turtle-top:Release to top turtle
+ open-top:Reset to top open guard
+ `,
  standing:`
  standing:Single-leg entry|Double-leg entry|Angle to a takedown entry|Reset your stance and distance
  open-top,top,side,turtle-top:Single-leg takedown|Single leg|Double-leg takedown|Double leg|Ankle pick
@@ -16,7 +35,8 @@ const routes={
  `,
  seated:`
  seated:Recover your inside position
- bottom:Connect into half guard|Seated half guard|Enter underhook half guard|Lockdown
+ bottom:Connect into half guard|Seated half guard|Enter underhook half guard
+ lockdown-bottom:Lockdown|Enter Lockdown
  butterfly-bottom:Seated butterfly|Pummel back to butterfly
  x-bottom:Shin-to-shin to single-leg X
  open-top,top,side:Sit-up wrestle-up|Enter a butterfly sweep
@@ -26,6 +46,7 @@ const routes={
  standing:Technical stand-up to neutral
  `,
  'closed-bottom':`
+ rubber-bottom:Enter Rubber Guard
  closed-bottom:Create an angle for a sweep|Recover an active guard
  mount-top,open-top,top:Hip-bump sweep|Scissor sweep|Pendulum sweep
  back-top:Arm-drag back exposure
@@ -72,6 +93,7 @@ const routes={
  open-top:Stand clear of both hooks|Free inside foot to headquarters|Return to open guard passing
  `,
  bottom:`
+ lockdown-bottom:Lockdown
  shield-bottom:Knee-shield half guard|Z-guard (low knee shield)|Recover knee shield|Far-knee shield|Recover knee shield when flattened
  half-butterfly-bottom:Half butterfly
  open-top,top,side:Find a sweep from half guard|Dogfight wrestle-up|Knee-tap sweep|Plan B sweep|Roll-under sweep|Deep-half waiter sweep
@@ -131,6 +153,7 @@ const routes={
  open-bottom:Recover open guard if swept
  `,
  side:`
+ truck-top:Enter the Truck from side control
  side:Stay connected against frames
  mount-top:Advance toward mount|Step over to mount
  scarf-top:Scarf hold (kesa gatame)|Scarf hold|Modified scarf hold|Pillow scarf hold|Reverse scarf hold|Switch to scarf hold
@@ -221,6 +244,7 @@ const routes={
  back-bottom:Switch to back defense if they follow the turn
  `,
  'back-top':`
+ truck-top:Enter the Truck
  back-top:Retain back control
  mount-top:Follow a turn into mount|Transition to technical mount
  turtle-top:Follow the opponent into top turtle|Follow safely to top turtle
@@ -236,6 +260,7 @@ const routes={
  mount-bottom:Switch to mount defense if they follow
  `,
  'turtle-top':`
+ truck-top:Enter the Truck
  turtle-top:Stay balanced as they move
  back-top:Follow to back control|Follow to one-hook back control|Progress to two-hook back control
  side:Break down to side control|Follow to side control after a breakdown
@@ -297,6 +322,14 @@ const catalogLabels=new Map(Object.entries(positionCatalog).map(([from,record])=
  from,new Set(['offense','defense'].flatMap(intent=>record[intent].flatMap(([,labels])=>labels.map(moveKey)))),
 ]));
 const specificSuccess={
+ 'lockdown-bottom':{'come up to dogfight':'You reach the Dogfight position within the half-guard family.'},
+ 'rubber-bottom':{
+  'mission control':'You reach Mission Control.',
+  'establish mission control':'You reach Mission Control.',
+  'new york':'You reach New York.',
+  'chill dog':'You reach Chill Dog.',
+  'invisible collar control':'You reach Invisible Collar control.',
+ },
  standing:{
   'single-leg entry':'You secure the single-leg entry and are still standing.',
   'double-leg entry':'You reach the double-leg entry without completing the takedown.',

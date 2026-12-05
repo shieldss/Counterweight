@@ -1,6 +1,7 @@
+import {submissionOptions} from './submissions.mjs';
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
-import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,savedResponse,currentPosition,sanitizeTimelines} from './planner.mjs';
+import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,savedResponse,currentPosition,sanitizeTimelines,timelineFinish} from './planner.mjs';
 import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds,backupSnapshot} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
@@ -74,9 +75,9 @@ function restartAt(index){
 }
 const avatar=(side,label)=>`<span class="player ${side}"><svg class="avatar" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 6.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM7 25a9 7 0 0 1 18 0v1H7Z"/></svg><span>${label}</span></span>`;
 function exchange(step,index){
- const reaction=savedResponse(step), won=step.responseId?.startsWith('success');
+ const reaction=savedResponse(step), finish=reaction.terminal, won=finish||step.responseId?.startsWith('success');
  return `<li class="timeline-turn archived-turn"><div class="turn-meta"><b>${index+1}</b> <span>${html(positionLabel(step.from))}</span></div>
- <div class="lanes exchange-lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${step.intent}</span><b>${html(step.label)}</b></div><div class="move-bubble ${won?'won':'theirs'}"><span class="eyebrow">${won?'✓ Move worked':step.responseId?.startsWith('counter:')?'Opponent counter':'Outcome'}</span><b>${html(reaction.label)}</b></div></div><p class="turn-to small"><span aria-hidden="true">↓</span> ${reaction.to===step.from?'Stays at':'Next:'} <strong>${html(positionLabel(reaction.to))}</strong></p></li>`;
+ <div class="lanes exchange-lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${finish?'submission':step.intent}</span><b>${html(step.label)}</b></div><div class="move-bubble ${won?'won':'theirs'}"><span class="eyebrow">${finish?'✓ Submission':won?'✓ Move worked':step.responseId?.startsWith('counter:')?'Opponent counter':'Outcome'}</span><b>${html(reaction.label)}</b></div></div>${finish?'':`<p class="turn-to small"><span aria-hidden="true">↓</span> ${reaction.to===step.from?'Stays at':'Next:'} <strong>${html(positionLabel(reaction.to))}</strong></p>`}</li>`;
 }
 function libraryMoves(id){
  return intentions.flatMap(intent=>(positionCatalog[id]?.[intent]??[]).map(([group,moves])=>({intent,group,moves})));
@@ -87,7 +88,7 @@ function timeline(w=null){
  const responses=pending?responseChoices(current,pending,state.selected):null;
  const responseButton=(r,success=false)=>`<button type="button" class="turn-button ${success?'success-button':''}" data-plan-reaction="${html(r.id)}">${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
  const research=responses?.counters[0]?.source;
- const options=moveOptions(current,state.aGame);
+ const options=moveOptions(current,state.aGame), submissions=submissionOptions(current), finish=timelineFinish(steps);
  return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div></div>
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
  <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
@@ -99,10 +100,12 @@ function timeline(w=null){
  ${rewinding?`<div class="restart-notice"><p role="status"><strong>Restarting at step ${rewinding.index+1}.</strong> Your original path stays saved until you choose a new outcome here.</p><button type="button" class="subtle" data-action="timeline-cancel-restart">Keep original path</button></div>`:''}
  <div class="timeline-track">
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
+ ${finish?`<div class="timeline-turn timeline-finish" id="turn-heading" tabindex="-1"><span class="eyebrow">✓ SUBMISSION FINISH</span><h3>Timeline complete</h3><p class="small muted">${html(finish.label)} from ${html(positionLabel(finish.from))}. Go back to rehearse another branch.</p></div>`:`
  <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Undo a step to revise it.</p>':
  `<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}${move.favorite?' · favorite':''}</small>${html(move.label)}</button>`).join('')}</div>
- <details class="move-library"${pending?.key==='library'?' open':''}><summary>Browse position moves</summary><label class="input">Choose a move<select data-library-move><option value="">Choose…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label></details></div>
+ <details class="move-library"${pending?.key==='library'?' open':''}><summary>Browse position moves</summary><label class="input">Choose a move<select data-library-move><option value="">Choose…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label></details>
+ ${submissions.length?`<details class="move-library submission-library"><summary>Submissions (${submissions.length})</summary><p class="muted small">Select a ruleset-appropriate finish to end this plan.</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${html(item.label)}</button>`).join('')}</div></details>`:''}</div>
  <div class="move-bubble theirs outcomes-lane"><h3 id="reaction-heading" tabindex="-1">Opponent options</h3>${responses?
  `<p class="small muted">After <strong>${html(pending.label)}</strong></p>
  ${research?`<h4 class="counter-heading">Opponent counters</h4><div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
@@ -110,7 +113,7 @@ function timeline(w=null){
  ${responses.successes.length?`<div class="turn-options">${responses.successes.map(r=>responseButton(r,true)).join('')}</div>`:''}
  ${!responses.successes.length?`<label class="input">Choose where you landed<select data-success-landing><option value="">Choose a position…</option>${positionOptions('')}</select></label><button class="turn-button success-button" type="button" data-action="confirm-landing" disabled>Record successful landing</button>`:''}</div>
  <details class="response-outcomes"><summary>Other position outcomes</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(r=>responseButton(r)).join('')}</div></details>`:'<p class="small muted">Choose your move to see successful landings and possible counters.</p>'}</div></div>`}
- <button type="button" class="subtle space" data-edit-plan="${current}">Edit favorites for this position</button></div></div></section>`;
+ <button type="button" class="subtle space" data-edit-plan="${current}">Edit favorites for this position</button></div>`}</div></section>`;
 }
 function storeTimeline(start,steps,expected=null){
  let latest=state.timelines;
@@ -286,7 +289,7 @@ function update(key,value){state[key]=value;persist({[key]:value});}
 function refreshFocus(selector){render();content.querySelector(selector)?.focus({preventScroll:true});}
 function commitReaction(chosen){
  const start=planStart(), steps=planSteps();
- if(draft?.start!==start||steps.length>=MAX_EXCHANGES||draft.from!==currentPosition(start,steps))return;
+ if(draft?.start!==start||timelineFinish(steps)||steps.length>=MAX_EXCHANGES||draft.from!==currentPosition(start,steps))return;
  const choices=responseChoices(draft.from,draft,state.selected);
  const step={from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen};
  const manual=chosen.startsWith('success-manual:')&&!choices.successes.length&&savedResponse(step);
@@ -297,7 +300,16 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup'||state.view==='positions')flowStart=state.position;}if(b.dataset.view==='positions'&&state.view!=='positions'){positionNode=state.position;positionTrail=[];}goto(b.dataset.view);return;}
  if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;goto('settings',false);$('#editor-heading')?.focus();return;}
- if(b.dataset.planMove&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=moveOptions(from,state.aGame).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}
+ if(b.dataset.planFinish){
+  const start=planStart(), steps=planSteps(), from=currentPosition(start,steps);
+  const choice=submissionOptions(from).find(x=>x.id===b.dataset.planFinish);
+  if(choice&&!timelineFinish(steps)&&steps.length<MAX_EXCHANGES){
+   const step={from,label:choice.label,intent:'offense',responseId:choice.id};
+   if(storeTimeline(start,[...steps,step],activeRestart()?fullPlanSteps():null)){restart=null;draft=null;render();$('#turn-heading')?.focus();}
+  }
+  return;
+ }
+ if(b.dataset.planMove&&!timelineFinish(planSteps())&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=moveOptions(from,state.aGame).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}
  if(b.dataset.planReaction!==undefined){commitReaction(b.dataset.planReaction);return;}
  if(b.dataset.positionLog){openPositionLog(b.dataset.positionLog);return;}
  if(b.dataset.positionRoute){positionTrail.push(positionNode);positionNode=b.dataset.positionRoute;render();$('#position-title')?.focus();return;}

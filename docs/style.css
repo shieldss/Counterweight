@@ -164,3 +164,8 @@
 .timeline-controls button:disabled{opacity:.5;cursor:default}
 .restart-notice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 10px;margin-bottom:12px;border:1px solid #77895c;border-radius:10px;background:#25352e;font-size:.84rem}
 .restart-notice p{flex:1 1 170px}
+
+.submission-library summary,.timeline-finish .eyebrow{color:#b2efca}
+.timeline-finish{border-color:#5a836d;background:#23372f}
+.timeline-finish::before{background:#94dcb1}
+.timeline-finish h3{margin:4px 0}
