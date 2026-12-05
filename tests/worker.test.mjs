@@ -23,7 +23,7 @@ test('service worker precaches and reopens under the GitHub project subpath offl
  await events.activate({waitUntil:x=>p=x});await p;
  offline=true;
  assert.equal(claimed,true);assert.deepEqual(deleted,['counterweight-shell-old']);
- assert.equal(map.size,26);
+ assert.equal(map.size,27);
  const get=async(path,mode)=>{p=undefined;events.fetch({request:{url:new URL(path,origin).href,method:'GET',mode},respondWith:x=>p=x});return p;};
  const nav=await get('./?tracking=1','navigate');assert.equal(await nav.text(),origin);
  const js=await get('./app.mjs','cors');assert.equal(await js.text(),origin+'app.mjs');
@@ -36,6 +36,7 @@ test('service worker precaches and reopens under the GitHub project subpath offl
  assert.equal(await (await get('./counters.mjs','cors')).text(),origin+'counters.mjs');
  assert.equal(await (await get('./success-transitions.mjs','cors')).text(),origin+'success-transitions.mjs');
  assert.equal(await (await get('./submissions.mjs','cors')).text(),origin+'submissions.mjs');
+ assert.equal(await (await get('./submission-videos.mjs','cors')).text(),origin+'submission-videos.mjs');
  assert.equal(await (await get('./build-counters.mjs','cors')).text(),origin+'build-counters.mjs');
  assert.equal(await (await get('./appearance.mjs','cors')).text(),origin+'appearance.mjs');
  assert.equal(await (await get('./russian-tie.mjs','cors')).text(),origin+'russian-tie.mjs');

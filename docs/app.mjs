@@ -1,3 +1,4 @@
+import {parseSubmissionVideo,submissionVideo} from './submission-videos.mjs';
 import {legPlaybooks,legMoveByKey,legSources,legRules,legSafety,legFollowUp} from './leg-flows.mjs';
 import {suggestedRoutes} from './position-recommendations.mjs';
 import {makeRecap,layoutRecap,paintRecapPoster,loadRecapArtwork,slideBlob} from './recap.mjs';
@@ -112,10 +113,11 @@ function timelineControls(full,count,rewinding,pending){
 }
 function completedTimeline(recap,steps){
  const count=recap.exchanges.length;
+ const video=submissionVideo(timelineFinish(steps)?.responseId,state.customSubmissions);
  return `<section class="card recap-panel" aria-labelledby="timeline-heading">
  <header class="recap-hero">
  <div class="section-head"><div><span class="eyebrow">COUNTERWEIGHT · REHEARSAL RECAP</span><h2 id="timeline-heading" tabindex="-1">Timeline complete</h2></div>${timelineReset(false)}</div>
- <div id="turn-heading" tabindex="-1" class="recap-title"><span class="recap-pill">✓ PLANNED FINISH</span><h3>${html(recap.finish)}</h3><p>${html(recap.finishPosition)}</p></div>
+ <div id="turn-heading" tabindex="-1" class="recap-title"><span class="recap-pill">✓ PLANNED FINISH</span><h3>${html(recap.finish)}</h3><p>${html(recap.finishPosition)}</p>${video?`<a class="recap-video" href="${html(video.url)}" target="_blank" rel="noopener noreferrer" aria-label="Watch ${html(recap.finish)} on ${video.platform}"><span aria-hidden="true">▶</span> Watch on ${video.platform}</a>`:''}</div>
  <div class="recap-meta"><div><span class="eyebrow">STARTING POSITION</span><b>${html(recap.start)}</b></div><div><span class="eyebrow">EXCHANGES</span><b>${String(count).padStart(2,'0')}</b></div></div>
  </header>
  <div class="recap-body">
@@ -364,6 +366,7 @@ function submissionSettings(){
  const editing=state.customSubmissions.find(s=>s.id===submissionEditId);
  return `<section class="card submission-settings"><span class="eyebrow">YOUR FINISHES</span><h2 id="submission-settings-heading" tabindex="-1">Submissions</h2><p class="muted space">Save a submission by name and link it to a position. It appears in the timeline when you reach that position.</p>
  <form id="submission-form" class="space"><div class="layout"><label class="input">Submission name<input name="label" maxlength="80" required placeholder="e.g., My scarf-hold finish" value="${html(editing?.label??'')}"></label><label class="input">Linked position<select name="position" required>${positionOptions(editing?.position??submissionEditorPosition)}</select></label></div>
+ <label class="input space">Video link (optional)<input type="url" name="videoUrl" maxlength="500" placeholder="https://www.youtube.com/watch?v=…" value="${html(editing?.videoUrl??'')}"><span>Paste a YouTube video or Instagram reel link to show when the timeline reaches this finish.</span></label>
  <label class="label-inline space"><input type="checkbox" name="submissionAGame" ${checked(editing&&state.submissionAGame[editing.position]?.includes('custom-submission:'+editing.id))}> Mark as an A-game submission</label>
  <div class="actions"><button type="submit" class="primary">${editing?'Save submission':'Add submission'}</button>${editing?'<button type="button" class="subtle" data-action="cancel-submission-edit">Cancel</button>':''}</div></form>
  ${state.customSubmissions.length?`<ul class="saved-submissions" aria-label="Saved submissions">${state.customSubmissions.map(x=>`<li><div><strong>${html(x.label)}</strong><span class="small muted">${html(positionLabel(x.position))}</span></div><div class="submission-actions"><button type="button" class="soft" data-edit-submission="${x.id}" aria-label="Edit ${html(x.label)}">Edit</button><button type="button" class="subtle" data-remove-submission="${x.id}" aria-label="Remove ${html(x.label)}">Remove</button></div></li>`).join('')}</ul>`:'<p class="small muted">No custom submissions yet. The built-in options are still available.</p>'}
@@ -407,11 +410,13 @@ function toggleFinishStar(id){
 function saveSubmission(form){
  const fields=new FormData(form), label=cleanSubmissionName(fields.get('label')), position=fields.get('position');
  if(!positionFor(position)||!label){notice('Enter a submission name and choose its position.');return;}
+ const videoUrl=String(fields.get('videoUrl')??'').trim(), video=parseSubmissionVideo(videoUrl);
+ if(videoUrl&&!video){notice('Enter a direct YouTube video or Instagram reel or post link.');return;}
  try{
   const {items:latest,aGame}=latestSubmissionData();
   if(submissionEditId&&!latest.some(x=>x.id===submissionEditId)){notice('That submission changed in another window. Reopen Settings and try again.');return;}
   const id=submissionEditId||crypto.randomUUID();
-  const items=sanitizeCustomSubmissions([...latest.filter(x=>x.id!==id),{id,position,label}]);
+  const items=sanitizeCustomSubmissions([...latest.filter(x=>x.id!==id),{id,position,label,videoUrl:video?.url}]);
   if(!items.some(x=>x.id===id)){notice(latest.length>=100&&!submissionEditId?'The custom submission list is full.':'That submission name is already available for this position.');return;}
   const key='custom-submission:'+id;
   for(const role of Object.keys(aGame))aGame[role]=aGame[role].filter(x=>x!==key);
