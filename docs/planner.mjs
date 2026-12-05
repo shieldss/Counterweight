@@ -1,3 +1,4 @@
+import {researchedCounters,resolveCounter} from './counters.mjs';
 import {positionFor} from './positions.mjs';
 
 // Offense, defense, then possible opponent reactions in the order of each
@@ -75,22 +76,37 @@ export function reactionOptions(id,intent,cues=[]){
  if(id==='bottom'&&cues.includes('post'))first=1;
  return [...rows.slice(first,first+1),...rows.filter(x=>x.index!==first)];
 }
+export function responseChoices(from,move,cues=[]){
+ const counters=researchedCounters(from,move.label);
+ const outcomes=reactionOptions(from,move.intent,cues).map(r=>({...r,id:`position:${r.index}`}));
+ return {counters,outcomes};
+}
+export function savedResponse(step){
+ if(step?.responseId==='position:stay'&&positionFor(step.from))return {label:'The move is checked and the position stays the same.',to:step.from};
+ if(step?.responseId?.startsWith?.('counter:'))return resolveCounter(step.from,step.responseId);
+ const outcome=typeof step?.responseId==='string'?step.responseId.match(/^position:(\d)$/):null;
+ if(step?.responseId!==undefined&&!outcome)return null;
+ const index=outcome?Number(outcome[1]):step?.reaction;
+ return reactionOptions(step?.from,step?.intent).find(r=>r.index===index);
+}
 export function sanitizeExchanges(start,value){
  if(!positionFor(start)||!Array.isArray(value))return [];
  let from=start;
  const result=[];
  for(const step of value.slice(0,MAX_EXCHANGES)){
   const label=cleanMove(step?.label);
-  const reaction=reactionOptions(from,step?.intent).find(r=>r.index===step?.reaction);
-  if(step?.from!==from||!label||!reaction)break;
-  result.push({from,label,intent:step.intent,reaction:reaction.index});
-  from=reaction.to;
+  if(step?.from!==from||!label||!intentions.includes(step.intent))break;
+  const response=savedResponse(step);
+  if(!response||!positionFor(response.to))break;
+  if(typeof step.responseId==='string')result.push({from,label,intent:step.intent,responseId:step.responseId});
+  else result.push({from,label,intent:step.intent,reaction:response.index});
+  from=response.to;
  }
  return result;
 }
 export function currentPosition(start,steps){
  const last=steps.at(-1);
- return last?reactionOptions(last.from,last.intent).find(r=>r.index===last.reaction)?.to??start:start;
+ return last?savedResponse(last)?.to??start:start;
 }
 export function sanitizeTimelines(raw){
  const timelines={};

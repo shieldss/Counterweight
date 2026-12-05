@@ -1,6 +1,6 @@
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
-import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,reactionOptions,currentPosition,sanitizeTimelines} from './planner.mjs';
+import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,savedResponse,currentPosition,sanitizeTimelines} from './planner.mjs';
 import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
@@ -67,14 +67,16 @@ const planStart=()=>state.view==='flow'?flowStart:state.position;
 const planSteps=()=>state.timelines[planStart()]??[];
 const avatar=(side,label)=>`<span class="player ${side}"><svg class="avatar" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 6.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM7 25a9 7 0 0 1 18 0v1H7Z"/></svg><span>${label}</span></span>`;
 function exchange(step,index){
- const reaction=reactionOptions(step.from,step.intent).find(r=>r.index===step.reaction);
+ const reaction=savedResponse(step);
  return `<li class="timeline-turn"><p class="turn-meta"><b>${index+1}</b> ${html(positionLabel(step.from))}</p>
  <div class="lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${step.intent}</span><b>${html(step.label)}</b></div><div class="move-bubble theirs"><span class="eyebrow">Opponent</span><b>${html(reaction.label)}</b></div></div><p class="turn-to small">→ ${html(positionLabel(reaction.to))}</p></li>`;
 }
 function timeline(w=null){
  const start=planStart(), steps=planSteps(), current=currentPosition(start,steps);
  const pending=draft?.start===start&&draft.from===current?draft:null;
- const reactions=pending?reactionOptions(current,pending.intent,state.selected):[];
+ const responses=pending?responseChoices(current,pending,state.selected):null;
+ const responseButton=r=>`<button type="button" class="turn-button" data-plan-reaction="${html(r.id)}">${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
+ const research=responses?.counters[0]?.source;
  const options=moveOptions(current,state.aGame);
  return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div>${pending||steps.length?'<button class="soft" data-action="timeline-undo">Undo</button>':''}</div>
  <p class="muted small">Choose a move, then pick a possible reaction to rehearse. These are branches to plan for, not predictions. Completed exchanges save on this device.</p>
@@ -84,7 +86,9 @@ function timeline(w=null){
  <div class="timeline-turn current-turn"><p id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b> ${html(positionLabel(current))}</p>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Undo a step to revise it.</p>':
  `<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your options</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}${move.favorite?' · favorite':''}</small>${html(move.label)}</button>`).join('')}</div></div>
- <div class="move-bubble theirs"><h3 id="reaction-heading" tabindex="-1">Possible counters</h3>${pending?`<div class="turn-options">${reactions.map(r=>`<button type="button" class="turn-button" data-plan-reaction="${r.index}">${html(r.label)}<small>→ ${html(positionLabel(r.to))}</small></button>`).join('')}</div>`:'<p class="small muted">Pick your move to reveal possible reactions.</p>'}</div></div>`}
+ <div class="move-bubble theirs"><h3 id="reaction-heading" tabindex="-1">Possible counters</h3>${responses?
+ `${research?`<p class="small muted">Against ${html(pending.label)}</p><div class="turn-options">${responses.counters.map(responseButton).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move. Pick where the exchange ends below.</p>'}
+ <details class="response-outcomes"${research?'':' open'}><summary>${research?'Other position outcomes':'Choose the outcome'}</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(responseButton).join('')}</div></details>`:'<p class="small muted">Pick your move to reveal possible reactions.</p>'}</div></div>`}
  <button type="button" class="subtle space" data-edit-plan="${current}">Edit favorites for this position</button></div></section>`;
 }
 function storeTimeline(start,steps){
@@ -259,8 +263,10 @@ document.addEventListener('click',e=>{
  if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;goto('settings',false);$('#editor-heading')?.focus();return;}
  if(b.dataset.planMove&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=moveOptions(from,state.aGame).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}
  if(b.dataset.planReaction!==undefined&&draft?.start===planStart()&&planSteps().length<MAX_EXCHANGES){
-  const reaction=reactionOptions(draft.from,draft.intent,state.selected).find(x=>String(x.index)===b.dataset.planReaction);
-  if(reaction&&draft.from===currentPosition(planStart(),planSteps())&&storeTimeline(planStart(),[...planSteps(),{from:draft.from,label:draft.label,intent:draft.intent,reaction:reaction.index}])){
+  const choices=responseChoices(draft.from,draft,state.selected);
+  const chosen=b.dataset.planReaction;
+  const valid=chosen==='position:stay'||[...choices.counters,...choices.outcomes].some(x=>x.id===chosen);
+  if(valid&&draft.from===currentPosition(planStart(),planSteps())&&storeTimeline(planStart(),[...planSteps(),{from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen}])){
    draft=null;render();$('#turn-heading')?.focus();
   }
   return;

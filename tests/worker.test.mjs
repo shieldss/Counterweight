@@ -23,7 +23,7 @@ test('service worker precaches and reopens under the GitHub project subpath offl
  await events.activate({waitUntil:x=>p=x});await p;
  offline=true;
  assert.equal(claimed,true);assert.deepEqual(deleted,['counterweight-shell-old']);
- assert.equal(map.size,16);
+ assert.equal(map.size,17);
  const get=async(path,mode)=>{p=undefined;events.fetch({request:{url:new URL(path,origin).href,method:'GET',mode},respondWith:x=>p=x});return p;};
  const nav=await get('./?tracking=1','navigate');assert.equal(await nav.text(),origin);
  const js=await get('./app.mjs','cors');assert.equal(await js.text(),origin+'app.mjs');
@@ -33,6 +33,7 @@ test('service worker precaches and reopens under the GitHub project subpath offl
  assert.equal(await (await get('./planner.mjs','cors')).text(),origin+'planner.mjs');
  assert.equal(await (await get('./position-catalog.mjs','cors')).text(),origin+'position-catalog.mjs');
  assert.equal(await (await get('./height.mjs','cors')).text(),origin+'height.mjs');
+ assert.equal(await (await get('./counters.mjs','cors')).text(),origin+'counters.mjs');
  assert.equal(await get('https://other.example/','cors'),undefined);
  assert.equal(await get('/Other/app.mjs','cors'),undefined);
 });
