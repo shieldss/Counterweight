@@ -2,11 +2,11 @@ import {submissionOptions} from './submissions.mjs';
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
 import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,defenseReferences,defenseReference,savedResponse,currentPosition,sanitizeTimelines,timelineFinish} from './planner.mjs';
-import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds,backupSnapshot} from './storage.mjs';
+import {LEGACY_KEY,SETUP_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds,backupSnapshot} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
-const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},view:'matchup',entries:[]};
+const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,view:'matchup',entries:[]};
 let state={...defaults}, readable=true;
 try {
  const legacy=readSetup(localStorage,LEGACY_KEY);
@@ -20,10 +20,8 @@ try {
   const {entries,view,...initialSetup}=state;
   writeSetup(localStorage,initialSetup);
  }
- state.view=legacy.view??state.view;
  archiveLegacyRounds(localStorage,legacy);
 } catch { readable=false; }
-try { state.view=sessionStorage.getItem(VIEW_KEY)||state.view; } catch {}
 try {
  const {entries,unreadable}=readRounds(localStorage);
  state.entries=entries;
@@ -39,30 +37,28 @@ const views=['matchup','positions','flow','journal','settings'];
 if(!Array.isArray(state.entries))state.entries=[];
 if(!Array.isArray(state.selected))state.selected=[];
 state.selected=state.selected.filter(k=>Object.hasOwn(cues,k));
-if(state.view==='profile')state.view='settings';
-if(!views.includes(state.view))state.view='matchup';
 const findBuild=(id)=>builds.find(b=>b[0]===id)?.[1]||'Not sure yet';
-const favorite=()=>String(state.moves||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean)[0];
 if(!Object.hasOwn(starts,state.start))state.start='seated';
 if(!positionFor(state.position))state.position=state.start;
 state.aGame=sanitizeFavorites(state.aGame);state.timelines=sanitizeTimelines(state.timelines);
 let timer, focusReturn, chosenNode=state.start, installPrompt, logPosition='', positionTrail=[], positionNode=state.position;
 const positionOptions=id=>positionGroups.map(([group,label])=>`<optgroup label="${html(label)}">${positions.filter(p=>p.group===group).map(p=>`<option value="${p.id}"${selected(p.id===id)}>${html(positionLabel(p.id))}</option>`).join('')}</optgroup>`).join('');
-function pickPosition(id){
- if(!positionFor(id))return;
- state.position=id;
- if(Object.hasOwn(starts,id))state.start=id;
- persist({position:state.position,start:state.start});
-}
 const positionPlan=(p)=>`<div class="layout plan-grid space"><article class="card plan-card"><span class="eyebrow">First objective</span><h3>${html(p.objective)}</h3></article><article class="card plan-card def"><span class="eyebrow">Watch for</span><h3>${html(p.risk)}</h3></article></div>`;
 function notice(msg){const n=$('#notice');n.textContent=msg;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,4200);}
 function persist(patch){try{writeSetup(localStorage,patch);return true;}catch{notice('Could not save to this device. Check browser storage and try again.');return false;}}
-function goto(view,focus=true){if(!views.includes(view))return;state.view=view;try{sessionStorage.setItem(VIEW_KEY,view);}catch{}if(view==='journal')refreshRounds();render();if(focus)content.querySelector('h2')?.focus({preventScroll:true});}
-function buildOptions(id){return '<option value="">Not sure yet</option>'+builds.map(([key,label])=>`<option value="${key}"${selected(key===id)}>${label}</option>`).join('');}
+function goto(view,focus=true){if(!views.includes(view))return;state.view=view;if(view==='journal')refreshRounds();render();if(focus)content.querySelector('h2')?.focus({preventScroll:true});}
+function buildOptions(id){return '<option value="">Choose a build…</option><option value="unsure"'+selected(id==='unsure')+'>Not sure yet</option>'+builds.map(([key,label])=>`<option value="${key}"${selected(key===id)}>${html(label)}</option>`).join('');}
 function options(obj,current){return Object.entries(obj).map(([id,v])=>`<option value="${id}"${selected(id===current)}>${html(Array.isArray(v)?v[0]:v)}</option>`).join('');}
 function field(label,name,items,hint=''){return `<label class="input">${label}<select data-pick="${name}">${items}</select>${hint?'<span>'+hint+'</span>':''}</label>`;}
-function weightText(){const a=Number(state.myWeight),b=Number(state.theirWeight);return a>0&&b>0?`<p class="small muted space">Entered weights: ${html(a)} lb vs. ${html(b)} lb · ${html(Math.round(Math.abs(a-b)*10)/10)} lb difference. The matchup uses your selection above.</p>`:'';}
-function card(k){const c=cues[k];return `<article class="card cue-card ${k}"><span class="eyebrow">${c.number} / ${c.position} · ${c.status}</span><h3>${c.title}</h3><ul>${c.lines.map(l=>`<li>${l}</li>`).join('')}</ul></article>`;}
+let matchupEditing=true, matchupApplied=false, matchupDraft=null;
+function matchupInputs(){
+ return {
+  my:ids.includes(state.my)?state.my:'unsure',
+  them:ids.includes(state.them)?state.them:state.matchupConfigured===true?'unsure':'',
+  weight:Object.hasOwn(weights,state.weight)?state.weight:'unknown',
+  position:state.position,myWeight:state.myWeight,theirWeight:state.theirWeight,opponentStyle:state.opponentStyle,
+ };
+}
 let editorPosition=state.position, flowStart=state.position, draft=null, restart=null;
 const planStart=()=>state.view==='flow'?flowStart:state.position;
 const fullPlanSteps=()=>state.timelines[planStart()]??[];
@@ -113,7 +109,7 @@ function timeline(w=null){
  ${responses.successes.length?`<div class="turn-options">${responses.successes.map(r=>responseButton(r,true)).join('')}</div>`:''}
  ${!responses.successes.length?`<label class="input">Choose where you landed<select data-success-landing><option value="">Choose a position…</option>${positionOptions('')}</select></label><button class="turn-button success-button" type="button" data-action="confirm-landing" disabled>Record successful landing</button>`:''}</div>
  <details class="response-outcomes"><summary>Other position outcomes</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(r=>responseButton(r)).join('')}</div></details>`:'<p class="small muted">Choose your move to see successful landings and possible counters.</p>'}</div></div>`}
- <button type="button" class="subtle space" data-edit-plan="${current}">Edit favorites for this position</button></div>`}</div></section>`;
+ <button type="button" class="subtle favorites-icon" data-edit-plan="${current}" aria-label="Edit favorites for this position" title="Edit favorites for this position"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6 18 11M4 20l5-1L21 7l-4-4L5 15l-1 5Z"/></svg></button></div>`}</div></section>`;
 }
 function storeTimeline(start,steps,expected=null){
  let latest=state.timelines;
@@ -174,28 +170,33 @@ function aGameEditor(){
 }
 
 function matchup(){
- const m=match(state.my,state.them), w=weights[state.weight]??weights.unknown;
- const p=positionFor(state.position);
- const fallback={seated:'Start with a familiar seated entry and see how they react.',top:'Keep a familiar top-half pass; settle before looking for the next control.',bottom:'Retain a usable bottom guard before forcing a sweep.',side:'Settle side control, then choose a transition that is actually open.'}[state.start]??'Start with a familiar entry.';
+ const w=weights[state.weight]??weights.unknown, p=positionFor(state.position), m=match(state.my,state.them);
+ const input=matchupDraft??matchupInputs();
  const step=(num,title,body)=>`<div class="setup-stage"><span class="setup-num" aria-hidden="true">${num}</span><div><h3>${title}</h3>${body}</div></div>`;
- return `<section class="card matchup-setup"><div class="section-head"><div><span class="eyebrow">MATCHUP BUILDER</span><h2 tabindex="-1">Set the matchup</h2></div><button class="subtle" data-action="swap" ${state.my===state.them&&state.weight==='unknown'&&!state.myWeight&&!state.theirWeight?'disabled':''}>⇄ Swap sides</button></div>
- ${step(1,'Who’s on the mat?',`<div class="layout setup-builds"><label class="setup-player mine">${avatar('mine','You')}<span class="input"><select aria-label="Your build" data-pick="my">${buildOptions(state.my)}</select></span></label><label class="setup-player theirs">${avatar('theirs','Opponent')}<span class="input"><select aria-label="Their build" data-pick="them">${buildOptions(state.them)}</select></span></label></div>`)}
- ${step(2,'What’s the size difference?',`${field('Relative weight','weight',options(weights,state.weight))}${weightText()}
- <details id="matchup-details" class="setup-details"><summary>Optional · Exact weights and opponent notes</summary><div class="layout"><label class="input">My weight (lb)<input data-input="myWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label><label class="input">Their weight (lb)<input data-input="theirWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(state.theirWeight)}"></label></div><button type="button" class="soft space" data-action="apply-weight">Use entered weights</button><label class="input space">Observed attributes<input data-input="opponentStyle" maxlength="120" placeholder="e.g., flexible hips, strong frames" value="${html(state.opponentStyle)}"></label></details>`)}
- ${step(3,'Where do you start?',`${field('Starting position','position',positionOptions(p.id))}<button type="button" class="primary setup-next" data-action="jump-timeline">Go to timeline ↓</button>`)}
- </section>
- ${timeline(w)}
- ${positionPlan(p)}
- <section class="card cue-card"><span class="eyebrow">Mat Card · ${html(positionLabel(p.id))}</span><h3>Try this in positional sparring</h3><p class="muted space">${html(p.drill)}</p><p class="small"><b>${html(w[0])}:</b> ${html(w[1])} Treat this as a training emphasis, not a reason to override the position in front of you.</p><div class="actions"><button class="primary" data-view="positions">Open position flow ›</button><button class="soft" data-position-log="${p.id}">Log this position</button></div></section>
- <details class="card"><summary>Build-based scouting ideas</summary><p class="muted small">Use these as general matchup ideas, not instructions for the selected position.</p><p><b>Offense:</b> ${html(m?.offense??fallback)}.</p><p><b>Defense:</b> ${html(m?.defense??'Protect your frames and inside position before you commit')}.</p>${state.attributes?`<p class="muted small">Your strengths: ${html(state.attributes)}</p>`:''}</details>
- <section class="card"><h2>What they actually do</h2><p class="muted small space">Observed reactions take priority over the build. Choose one, both, or neither.</p><div class="chips">${Object.entries(cues).map(([k,c])=>`<button class="toggle" data-cue="${k}" aria-pressed="${state.selected.includes(k)}">${c.label}</button>`).join('')}<button class="toggle" data-action="no-cues" aria-pressed="${!state.selected.length}">Not sure yet</button></div>${state.opponentStyle?`<p class="muted small space">Your read: ${html(state.opponentStyle)}</p>`:''}</section>
- ${state.selected.length?Object.keys(cues).filter(k=>state.selected.includes(k)).map(card).join(''):`<article class="card cue-card"><span class="eyebrow">A-game Mat Card · ${html(starts[state.start]??starts.seated)}</span><h3>${state.useMyGame?'Start with your A-game':'Start with a familiar entry'}</h3><p class="muted space">${state.useMyGame?html(game.find(n=>n.id===state.start)?.note??game[0].note):html(fallback)}</p>${favorite()?`<p class="small">Move to try when the opening fits: ${html(favorite())}</p>`:''}</article>`}
- <div class="actions"><button class="subtle" data-view="flow">Open A-game flow ›</button><button class="primary" data-action="log">Log a round</button></div>
- <p class="muted small">Coach-informed starting hypotheses, not guarantees by body type. Train with your coach and use ruleset-appropriate techniques.</p>`;
+ const setup=`<section class="card matchup-setup">${matchupEditing&&!matchupApplied?
+  '<h2 id="matchup-setup-title" tabindex="-1">Set the matchup</h2>':
+  `<h2><button type="button" id="matchup-toggle" class="matchup-toggle" aria-expanded="${matchupEditing}" aria-controls="matchup-panel"><span>${matchupEditing?'Set the matchup':'Edit matchup'}<small>${html(findBuild(state.my))} vs. ${html(findBuild(state.them))} · ${html(positionLabel(p.id))}</small></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg></button></h2>`}
+  <div id="matchup-panel"${matchupEditing?'':' hidden'}>
+  ${matchupEditing?`<form id="matchup-form">
+  <div class="matchup-form-top"><p class="muted small">Choose the builds, relative weight, and starting position.</p><button type="button" class="subtle" data-action="swap">⇄ Swap sides</button></div>
+  ${step(1,'Who’s on the mat?',`<div class="layout setup-builds"><label class="setup-player mine">${avatar('mine','You')}<span class="input"><select required aria-label="Your build" name="my">${buildOptions(input.my)}</select></span></label><label class="setup-player theirs">${avatar('theirs','Opponent')}<span class="input"><select required aria-label="Their build" name="them">${buildOptions(input.them)}</select></span></label></div>`)}
+  ${step(2,'What’s the size difference?',`<label class="input">Relative weight<select name="weight" required>${options(weights,input.weight)}</select></label>
+  <details id="matchup-details" class="setup-details"><summary>Optional · Exact weights and opponent notes</summary><div class="layout"><label class="input">My weight (lb)<input name="myWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(input.myWeight)}"></label><label class="input">Their weight (lb)<input name="theirWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(input.theirWeight)}"></label></div><button type="button" class="soft space" data-action="apply-weight">Use entered weights</button><label class="input space">Observed attributes<input name="opponentStyle" maxlength="120" placeholder="e.g., flexible hips, strong frames" value="${html(input.opponentStyle)}"></label></details>`)}
+  ${step(3,'Where do you start?',`<label class="input">Starting position<select name="position" required>${positionOptions(input.position)}</select></label>`)}
+  <div class="actions"><button type="submit" class="primary">Save matchup</button>${matchupApplied?'<button type="button" class="subtle" data-action="cancel-matchup">Cancel</button>':''}</div>
+  </form>`:''}</div></section>`;
+ if(matchupEditing)return setup;
+ return `${setup}${timeline(w)}
+ <details class="card"><summary>Matchup notes and drills</summary>
+ <p class="small muted"><strong>${html(w[0])}:</strong> ${html(w[1])}</p>
+ ${m?`<p><b>Offense:</b> ${html(m.offense)}.</p><p><b>Defense:</b> ${html(m.defense)}.</p>`:''}
+ ${state.opponentStyle?`<p><b>Opponent notes:</b> ${html(state.opponentStyle)}</p>`:''}
+ <p><b>First objective:</b> ${html(p.objective)}</p><p><b>Watch for:</b> ${html(p.risk)}</p><p><b>Positional drill:</b> ${html(p.drill)}</p>
+ <div class="actions"><button class="soft" data-view="positions">Open position flow</button><button class="soft" data-position-log="${p.id}">Log this position</button></div></details>`;
 }
 function positionLibrary(){
  const p=positionFor(positionNode);
- return `<section class="card"><span class="eyebrow">No-gi · positional sparring</span><h2 tabindex="-1">Starting positions</h2><p class="muted space">Pick where you are and which side you’re on. Follow what actually happens in the exchange.</p><div class="space">${field('Starting position','position',positionOptions(p.id))}</div></section>
+ return `<section class="card"><span class="eyebrow">No-gi · positional sparring</span><h2 tabindex="-1">Starting positions</h2><p class="muted space">Pick where you are and which side you’re on. Follow what actually happens in the exchange.</p><div class="space">${field('Starting position','libraryPosition',positionOptions(p.id))}</div></section>
  <section class="card cue-card"><div class="section-head"><div><span class="eyebrow">${html(p.perspective)}</span><h2 id="position-title" tabindex="-1">${html(p.title)}</h2></div>${positionTrail.length?'<button class="subtle" data-action="position-back">← Back</button>':''}</div><h3>Where did you end up?</h3><div class="routes">${p.routes.map(([cue,to])=>`<button class="route" data-position-route="${to}">${html(cue)} <span class="route-target">→ ${html(positionLabel(to))}</span></button>`).join('')}</div></section>
  ${positionPlan(p)}
  <section class="card"><h3>Positional round</h3><p class="muted space">${html(p.drill)}</p><div class="actions"><button class="primary" data-position-log="${p.id}">Log this position</button><button class="soft" data-view="flow">Open A-game flow ›</button></div></section>
@@ -241,12 +242,12 @@ function heightFields(){
 }
 function settings(){
  return `<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">Settings</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button><button class="subtle" type="button" data-action="jump-agame">Go to My A-game ↓</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
- <section class="card"><h2>My Game</h2><p class="muted space">Personalize your card. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>The first move is surfaced as a reminder on your default Mat Card.</span></label><label class="label-inline space"><input id="useMyGame" type="checkbox"${checked(state.useMyGame)}> Use the seated / lockdown example game on my default card</label></section>
+ <section class="card"><h2>My Game</h2><p class="muted space">Personalize your playbook. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>These names appear under From My Game in the favorites editor.</span></label></section>
  ${aGameEditor()}
  <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
  <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`;
 }
-function render(){const wasOpen=$('#matchup-details')?.open;document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;}
+function render(){const wasOpen=$('#matchup-details')?.open;$('.hero').classList.toggle('hero-sr-only',state.view==='matchup');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;}
 function radio(name,value,label,chosen){return `<label class="option"><input type="radio" name="${name}" value="${html(value)}"${checked(chosen===value)}>${html(label)}</label>`;}
 function renderLog(k,status='',response='',outcome=''){
  const c=cues[k];
@@ -302,7 +303,12 @@ function commitReaction(chosen){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup'||state.view==='positions')flowStart=state.position;}if(b.dataset.view==='positions'&&state.view!=='positions'){positionNode=state.position;positionTrail=[];}goto(b.dataset.view);return;}
+ if(b.id==='matchup-toggle'){
+  if(matchupEditing)closeMatchupEditor();
+  else{matchupEditing=true;matchupDraft=matchupInputs();render();$('#matchup-toggle')?.focus();}
+  return;
+ }
+ if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup')flowStart=state.position;else if(state.view==='positions')flowStart=positionNode;}if(b.dataset.view==='positions'&&state.view!=='positions'){positionNode=state.position;positionTrail=[];}goto(b.dataset.view);return;}
  if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;goto('settings',false);$('#editor-heading')?.focus();return;}
  if(b.dataset.planFinish){
   const start=planStart(), steps=planSteps(), from=currentPosition(start,steps);
@@ -318,9 +324,8 @@ document.addEventListener('click',e=>{
  if(b.dataset.positionLog){openPositionLog(b.dataset.positionLog);return;}
  if(b.dataset.positionRoute){positionTrail.push(positionNode);positionNode=b.dataset.positionRoute;render();$('#position-title')?.focus();return;}
  if(b.dataset.node){chosenNode=b.dataset.node;render();$('#node-title')?.focus();return;}
- if(b.dataset.cue){const k=b.dataset.cue;update('selected',state.selected.includes(k)?state.selected.filter(x=>x!==k):[...state.selected,k]);refreshFocus('[data-cue="'+k+'"]');return;}
  switch(b.dataset.action){
- case 'jump-timeline':$('#timeline-heading')?.focus();break;
+ case 'cancel-matchup':closeMatchupEditor();break;
  case 'confirm-landing':{const to=$('[data-success-landing]')?.value;if(positionFor(to))commitReaction('success-manual:'+to);break;}
  case 'jump-agame':$('#editor-heading')?.focus();break;
  case 'editor-flow':{
@@ -335,9 +340,22 @@ document.addEventListener('click',e=>{
  case 'timeline-cancel-move':draft=null;render();$('#turn-heading')?.focus();break;
  case 'timeline-cancel-restart':restart=null;draft=null;render();$('#turn-heading')?.focus();break;
  case 'position-back':{const previous=positionTrail.pop();if(previous){positionNode=previous;render();$('#position-title')?.focus();}break;}
- case 'swap':{[state.my,state.them]=[state.them,state.my];[state.myWeight,state.theirWeight]=[state.theirWeight,state.myWeight];state.weight=reverseWeight[state.weight]??'unknown';state.selected=[];state.opponentStyle='';const {my,them,myWeight,theirWeight,weight,selected,opponentStyle}=state;persist({my,them,myWeight,theirWeight,weight,selected,opponentStyle});refreshFocus('[data-action=swap]');notice('Sides swapped; choose cues for the new opponent.');break;}
- case 'no-cues': update('selected',[]);refreshFocus('[data-action=no-cues]');break;
- case 'apply-weight':{const a=Number(state.myWeight),b=Number(state.theirWeight);if(a<1||a>999||b<1||b>999){notice('Enter both weights from 1 to 999 lb.');return;}update('weight',Math.abs(a-b)<=5?'same':a>b?'heavier':'lighter');refreshFocus('[data-pick=weight]');notice('Applied relative weight. Within 5 lb counts as about the same.');break;}
+ case 'swap':{
+  const form=$('#matchup-form');if(!form)break;
+  const fields=form.elements;
+  [fields.my.value,fields.them.value]=[fields.them.value,fields.my.value];
+  [fields.myWeight.value,fields.theirWeight.value]=[fields.theirWeight.value,fields.myWeight.value];
+  fields.weight.value=reverseWeight[fields.weight.value]??'unknown';fields.opponentStyle.value='';
+  matchupDraft=Object.fromEntries(new FormData(form));break;
+ }
+ case 'apply-weight':{
+  const form=$('#matchup-form');if(!form)break;
+  const {myWeight,theirWeight,weight}=form.elements;
+  const a=Number(myWeight.value),b=Number(theirWeight.value);
+  if(!myWeight.validity.valid||!theirWeight.validity.valid||a<1||a>999||b<1||b>999){notice('Enter both weights from 1 to 999 lb.');break;}
+  weight.value=Math.abs(a-b)<=5?'same':a>b?'heavier':'lighter';
+  matchupDraft=Object.fromEntries(new FormData(form));weight.focus();break;
+ }
  case 'log':openLog();break;
  case 'update-app':void updateApp();break;
  case 'export':{
@@ -393,8 +411,7 @@ content.addEventListener('change',async e=>{
   if(k==='editorPosition'){editorPosition=t.value;savedEditorPosition='';}else {flowStart=t.value;draft=null;restart=null;}
   refreshFocus('[data-pick="'+k+'"]');return;
  }
- if(k){if(k==='position'){draft=null;restart=null;positionTrail=[];pickPosition(t.value);positionNode=state.position;}else update(k,t.value);refreshFocus('[data-pick="'+k+'"]');return;}
- if(t.id==='useMyGame'){update('useMyGame',t.checked);return;}
+ if(k){if(k==='libraryPosition'){if(!positionFor(t.value))return;positionTrail=[];positionNode=t.value;}else update(k,t.value);refreshFocus('[data-pick="'+k+'"]');return;}
  if(t.id==='importfile'){
   const f=t.files?.[0];if(!f)return;
   try{
@@ -419,6 +436,7 @@ content.addEventListener('change',async e=>{
    if(Array.isArray(data.selected))next.selected=[...new Set(data.selected.filter(k=>typeof k==='string'&&Object.hasOwn(cues,k)))];
    if(Object.hasOwn(data,'aGame'))next.aGame=sanitizeFavorites(data.aGame);
    if(Object.hasOwn(data,'timelines'))next.timelines=sanitizeTimelines(data.timelines);
+   if(typeof data.matchupConfigured==='boolean')next.matchupConfigured=data.matchupConfigured;
    if(typeof data.useMyGame==='boolean')next.useMyGame=data.useMyGame;
    try {appendRounds(localStorage,imported);}catch{notice('Not enough browser storage to import these rounds. Existing data is unchanged.');return;}
    if(!persist(next)){
@@ -426,11 +444,31 @@ content.addEventListener('change',async e=>{
     if(imported.length)notice('Rounds imported, but the saved setup could not be restored.');
     return;
    }
-   Object.assign(state,next);draft=null;restart=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
+   Object.assign(state,next);draft=null;restart=null;matchupEditing=true;matchupApplied=false;matchupDraft=null;refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
   }catch{notice('That file is not a valid Counterweight backup.');}finally{t.value='';}
  }
 });
+function closeMatchupEditor(){
+ if(!matchupApplied)return;
+ matchupEditing=false;matchupDraft=null;render();$('#matchup-toggle')?.focus();
+}
+function saveMatchup(form){
+ const values=Object.fromEntries(new FormData(form));
+ if(!['unsure',...ids].includes(values.my)||!['unsure',...ids].includes(values.them)||
+   !Object.hasOwn(weights,values.weight)||!positionFor(values.position))return;
+ const patch={...values,my:values.my==='unsure'?'':values.my,them:values.them==='unsure'?'':values.them,matchupConfigured:true};
+ patch.start=Object.hasOwn(starts,patch.position)?patch.position:state.start;
+ if(patch.them!==state.them||patch.my!==state.my)patch.selected=[];
+ if(!persist(patch))return;
+ if(patch.position!==state.position){draft=null;restart=null;positionTrail=[];}
+ Object.assign(state,patch);positionNode=state.position;
+ matchupApplied=true;matchupEditing=false;matchupDraft=null;render();$('#timeline-heading')?.focus();
+}
+content.addEventListener('invalid',e=>{
+ if(e.target.form?.id==='matchup-form'&&e.target.closest('#matchup-details'))$('#matchup-details').open=true;
+},true);
 content.addEventListener('submit',e=>{
+ if(e.target.id==='matchup-form'){e.preventDefault();saveMatchup(e.target);return;}
  if(e.target.id!=='agame-form')return;
  e.preventDefault();
  const fields=new FormData(e.target), patch={};
@@ -463,6 +501,7 @@ function previewFavorite(form,intent){
 }
 content.addEventListener('input',e=>{
  const t=e.target;
+ if(t.form?.id==='matchup-form'){matchupDraft=Object.fromEntries(new FormData(t.form));return;}
  if(t.dataset.input)update(t.dataset.input,t.value);
  if(t.form?.id==='agame-form'&&['offenseCustom','defenseCustom'].includes(t.name))previewFavorite(t.form,t.name.slice(0,-6));
 });

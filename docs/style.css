@@ -172,3 +172,14 @@
 
 .editor-reference-picker{margin-top:12px;padding:9px;border:1px dashed var(--line);border-radius:10px}
 .editor-reference-picker p{margin-top:5px}
+
+.hero-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}
+main:has(.hero-sr-only) .tabs{margin-top:14px}
+.matchup-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:0;min-height:44px}
+.matchup-toggle small{display:block;margin-top:4px;font-size:.81rem;line-height:1.35;font-weight:600;letter-spacing:0;color:var(--muted)}
+.matchup-toggle svg{width:20px;height:20px;flex:none;color:var(--lime)}
+.matchup-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.matchup-form-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-block:10px 13px}
+.matchup-form-top button{white-space:nowrap}
+.favorites-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;margin-top:12px;color:var(--lime)}
+.favorites-icon svg{width:18px;height:18px}
