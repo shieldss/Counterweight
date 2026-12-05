@@ -9,7 +9,7 @@ import {positionCatalog,catalogSources,catalogChoiceCount} from './position-cata
 import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,responseChoices,defenseReferences,defenseReference,isSavedAGameMove,savedResponse,currentPosition,sanitizeTimelines,timelineFinish} from './planner.mjs';
 import {LEGACY_KEY,SETUP_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds,backupSnapshot} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
-import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
+import {builds, weights, starts, cues, match, reverseWeight, statuses, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
 const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},matchupConfigured:false,customSubmissions:[],submissionAGame:{},appearance:null,view:'matchup',entries:[]};
 let state={...defaults}, readable=true;
@@ -46,7 +46,7 @@ const findBuild=(id)=>builds.find(b=>b[0]===id)?.[1]||'Not sure yet';
 if(!Object.hasOwn(starts,state.start))state.start='seated';
 if(!positionFor(state.position))state.position=state.start;
 state.aGame=sanitizeFavorites(state.aGame);state.timelines=sanitizeTimelines(state.timelines);state.customSubmissions=sanitizeCustomSubmissions(state.customSubmissions);state.submissionAGame=sanitizeSubmissionAGame(state.submissionAGame,state.customSubmissions);
-let settingsSection='', timer, focusReturn, chosenNode=state.start, installPrompt, logPosition='', positionTrail=[], positionNode=state.position;
+let settingsSection='', timer, focusReturn, installPrompt, logPosition='', positionTrail=[], positionNode=state.position;
 const positionOptions=id=>positionGroups.map(([group,label])=>`<optgroup label="${html(label)}">${positions.filter(p=>p.group===group).map(p=>`<option value="${p.id}"${selected(p.id===id)}>${html(positionLabel(p.id))}</option>`).join('')}</optgroup>`).join('');
 const positionPlan=(p)=>`<div class="layout plan-grid space"><article class="card plan-card"><span class="eyebrow">First objective</span><h3>${html(p.objective)}</h3></article><article class="card plan-card def"><span class="eyebrow">Watch for</span><h3>${html(p.risk)}</h3></article></div>`;
 function notice(msg){const n=$('#notice');n.textContent=msg;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,4200);}
@@ -286,12 +286,8 @@ function positionLibrary(){
  <details class="card"><summary>Position references and scope</summary><p class="muted">These are no-gi sparring prompts. Agree on the drill and legal techniques with your coach, and respect every tap immediately.</p><ul class="detail-list">${positionSources.map(([name,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a></li>`).join('')}</ul></details>`;
 }
 function flow(){
- const active=game.find(n=>n.id===chosenNode)??game[0];
  return `<section class="card"><span class="eyebrow">No-gi · interactive playbook</span><h2 tabindex="-1">A-game flow</h2><p class="muted space">Pick a starting position to rehearse your saved offense and defense. A plan from the same position is available on the Matchup tab, too.</p><div class="space">${field('A-game starting position','flowStart',positionOptions(flowStart))}</div></section>
- ${timeline()}
- <section class="card"><h2>Original A-game playbook</h2><p class="muted space">The seated, lockdown, weave-pass, and scarf-hold example is still here.</p><div class="chips">${Object.entries(starts).map(([k,label])=>`<button class="toggle" aria-pressed="${active.id===k}" data-node="${k}">${label}</button>`).join('')}</div></section>
- <section class="card cue-card"><span class="eyebrow">Current position</span><h2 id="node-title" tabindex="-1">${active.title}</h2><p class="muted space">${active.note}</p><div class="routes">${active.routes.map(([label,id])=>`<button class="route" data-node="${id}">${label} → ${game.find(x=>x.id===id)?.title}</button>`).join('')}</div></section>
- <details class="card"><summary>See all positions and branches</summary><div class="flow">${game.map(n=>`<div class="hr"><h3>${n.title}</h3><p class="muted small">${n.note}</p><ul class="small detail-list">${n.routes.map(([label,id])=>`<li>${label} → ${game.find(x=>x.id===id)?.title}</li>`).join('')}</ul></div>`).join('')}</div></details>`;
+ ${timeline()}`;
 }
 function journal(){
  return `<section class="card"><div class="section-head"><h2 tabindex="-1">Round log</h2><button class="soft" data-action="log">Log a round</button></div><p class="muted">Cue frequency, attempts, and outcomes are counted separately. Position rounds appear in Recent rounds.</p>
@@ -612,7 +608,7 @@ document.addEventListener('click',e=>{
  }
  if(b.dataset.settingsSection){openSettingsSection(b.dataset.settingsSection);return;}
  if(b.dataset.view==='settings'){openSettingsSection('');return;}
- if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup')flowStart=state.position;else if(state.view==='positions')flowStart=positionNode;}goto(b.dataset.view);return;}
+ if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){if(state.view==='matchup')flowStart=state.position;else if(state.view==='positions')flowStart=positionNode;}goto(b.dataset.view);return;}
  if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;openSettingsSection('agame');return;}
  if(b.dataset.rewindStep!==undefined){restartAt(Number(b.dataset.rewindStep));return;}
  if(b.dataset.planFinish){
@@ -644,7 +640,6 @@ document.addEventListener('click',e=>{
  if(b.dataset.planReaction!==undefined){commitReaction(b.dataset.planReaction);return;}
  if(b.dataset.positionLog){openPositionLog(b.dataset.positionLog);return;}
  if(b.dataset.positionRoute&&positionFor(b.dataset.positionRoute)){positionTrail.push(positionNode);positionNode=b.dataset.positionRoute;draft=null;restart=null;render();$('#timeline-heading')?.focus();return;}
- if(b.dataset.node){chosenNode=b.dataset.node;render();$('#node-title')?.focus();return;}
  switch(b.dataset.action){
  case 'cancel-matchup':closeMatchupEditor();break;
  case 'confirm-landing':{const to=$('[data-success-landing]')?.value;if(positionFor(to))commitReaction('success-manual:'+to);break;}
