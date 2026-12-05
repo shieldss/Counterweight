@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeRecap} from '../docs/recap.mjs';
+import {readFileSync} from 'node:fs';
+import {makeRecap,recapFlowLanes,recapFlowPalette} from '../docs/recap.mjs';
+import {contrast} from '../docs/appearance.mjs';
 const pass={from:'top',label:'Weave pass',intent:'offense',responseId:'success:side',aGame:true,opponentNotes:'private notes',weight:174};
 const finish={from:'side',label:'Kimura',intent:'offense',responseId:'submission:kimura'};
 test('only finished plans generate recaps, and the recap contains only the exchange story',()=>{
@@ -26,6 +28,11 @@ test('single 4:5 layout fits every exchange up to the 30-step limit, in readable
   assert.equal(cells.at(-1).terminal,true);
   for(const [i,c] of cells.entries()){
    assert.ok(c.h>=62&&c.y+c.h<=1162.01&&c.x+c.w<=RECAP_WIDTH);
+   const {left,right,arrowY}=recapFlowLanes(c,columns);
+   assert.ok(left.y>c.y&&left.x+left.w<right.x);
+   assert.ok(Math.abs(right.x+right.w-c.x-c.w)<.01);
+   assert.equal(right.y,left.y);
+   assert.ok(arrowY>left.y&&arrowY<left.y+left.h);
    for(const a of cells.slice(0,i))assert.ok(a.y+a.h<=c.y||a.x+a.w<=c.x||c.x+c.w<=a.x);
    if(i&&columns>1&&i%columns===0)assert.equal(c.x,cells[i-1].x);
   }
@@ -43,5 +50,16 @@ test('poster heading fits the selected submission, including a long custom name'
    assert.ok(lines.every(x=>ctx.measureText(x).width<=515));
    assert.ok(size>=10);
   }
+ }
+});
+
+test('share palette matches the matchup flowchart and keeps text readable',()=>{
+ const css=readFileSync(new URL('../docs/style.css',import.meta.url),'utf8');
+ const keys={position:'position',move:'you',reaction:'theirs',finish:'win'};
+ for(const [name,{fill,ink,soft}] of Object.entries(recapFlowPalette)){
+  const key=keys[name];
+  assert.ok(css.includes('--chart-'+key+':'+fill));
+  assert.ok(css.includes('--chart-'+key+'-ink:'+ink));
+  assert.ok(contrast(fill,ink)>=4.5&&contrast(fill,soft)>=4.5);
  }
 });
