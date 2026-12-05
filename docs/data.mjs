@@ -1,4 +1,4 @@
-export const version = '1.6.2';
+export const version = '1.6.3';
 export const builds = [
  ['compact-light','Compact / light','Shorter reach · lighter frame'],
  ['compact-heavy','Compact / heavy','Shorter reach · heavier frame'],
