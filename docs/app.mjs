@@ -1,4 +1,4 @@
-import {moveName,builtInMoves,sanitizeMoveLibrary,movesForPosition,presentMove} from './move-library.mjs';
+import {moveName,builtInMoves,sanitizeMoveLibrary,movesForPosition,presentMove,sanitizeFollowUps,MAX_FOLLOW_UPS,followUpOptions} from './move-library.mjs';
 import {normalizeMove} from './counters.mjs';
 import {correctMoveIntent} from './russian-tie.mjs';
 import {parseSubmissionVideo,submissionVideo} from './submission-videos.mjs';
@@ -177,6 +177,7 @@ function legDilemmas(from){
 function timeline(w=null){
  const start=planStart(), steps=planSteps(), current=currentPosition(start,steps), full=fullPlanSteps(), rewinding=activeRestart();
  const pending=draft?.start===start&&draft.from===current?draft:null;
+ const followUps=followUpOptions(pending,state.moveLibrary).filter(x=>!x.move||steps.length<MAX_EXCHANGES-1);
  const responses=pending?responseChoices(current,pending,state.selected,{build:state.them,relativeWeight:state.weight}):null;
  const responseButton=(r,success=false)=>`<button type="button" class="turn-button ${success?'success-button':r.rehearseFirst?'priority-counter':''}" data-plan-reaction="${html(r.id)}">${r.rehearseFirst?'<span class="counter-priority-label">Rehearse first</span>':''}${success&&pending?.key==='suggested'&&pending.responseId===r.id?'<small>Suggested landing</small>':''}${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
  const research=responses?.counters[0]?.source, priority=responses?.counters.find(r=>r.rehearseFirst);
@@ -194,7 +195,7 @@ function timeline(w=null){
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
  <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta">${rewindIcon(steps.length-1,true)}<b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Go back a step or clear the timeline.</p>':
- `${!pending?legDilemmas(current):''}${state.view==='positions'&&!pending&&!legPlaybooks[current]?positionSuggestions(current):''}<div class="lanes current-lanes${pending?' has-selection':''}"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
+ `${!pending?legDilemmas(current):''}${state.view==='positions'&&!pending&&!legPlaybooks[current]?positionSuggestions(current):''}<div class="lanes current-lanes${pending?' has-selection':''}"><div class="move-bubble mine"><h3>Your moves</h3>${pending?.key==='followup'?`<p class="selected-follow-up"><small>Selected follow-up</small><b>${html(pending.label)}</b></p>`:''}<div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
  <div class="move-library move-library-picker"><label class="move-library-trigger">
  <span aria-hidden="true">${pending?.key==='library'?html(pending.label):'Browse position moves'}</span>
  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg>
@@ -205,6 +206,7 @@ function timeline(w=null){
  `<p class="small muted">After <strong>${html(pending.label)}</strong></p>
  ${research?`<h4 class="counter-heading">Opponent counters</h4>${responses.reference?`<p class="small muted">Based on <strong>${html(responses.reference)}</strong></p>`:''}${priority?`<p class="small muted"><strong>${html(findBuild(state.them))}:</strong> ${html(priority.mechanic)}. Practice cue, not a prediction.</p>`:''}<div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
  <div class="success-branch"><h4>✓ Move successful</h4>
+ ${followUps.length?`<div class="turn-options planned-follow-ups" aria-label="Planned follow-ups">${followUps.map(item=>`<button type="button" class="turn-button success-button" data-plan-follow-up="${item.index}"><small>Planned follow-up</small>${html(item.move?.label??positionLabel(item.position))}${item.move?`<small>→ ${html(positionLabel(item.position))}</small>`:''}</button>`).join('')}</div>`:''}
  ${responses.successes.length?`<div class="turn-options">${responses.successes.map(r=>responseButton(r,true)).join('')}</div>`:''}
  ${!responses.successes.length?`<label class="input">Choose where you landed<select data-success-landing><option value="">Choose a position…</option>${positionOptions('')}</select></label><button class="turn-button success-button" type="button" data-action="confirm-landing" disabled>Record successful landing</button>`:''}</div>
  <details class="response-outcomes"><summary>Other position outcomes</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(r=>responseButton(r)).join('')}</div></details>`:'<p class="small muted">Choose your move to see successful landings and possible counters.</p>'}</div></div>`}
@@ -452,13 +454,63 @@ let movePosition=state.position,moveEdit='',showBuiltIns=false;
 function referenceChoices(position,value){
  return '<option value="">None · choose outcomes manually</option>'+defenseReferences(position).map(({group,labels})=>`<optgroup label="${html(group)}">${labels.map(label=>`<option value="${html(label)}"${selected(value===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('');
 }
+function followUpMoveOptions(position,key=''){
+ const entries=movesForPosition(position,state.moveLibrary);
+ const unavailable=key&&!entries.some(m=>m.key===key);
+ return `<option value="">Choose a move…</option>${unavailable?`<option value="${html(key)}" selected>Previously linked move (unavailable)</option>`:''}${entries.map(m=>`<option value="${html(m.key)}"${selected(m.key===key)}>${html(m.label)} · ${m.intent}</option>`).join('')}`;
+}
+function followUpEditor(links,position){
+ const kinds={position:'Position only',move:'Existing move',custom:'Name a custom move'};
+ return `<section class="follow-up-editor space" aria-labelledby="follow-up-heading">
+ <h4 id="follow-up-heading">Follow-ups</h4><p class="small muted">Add up to three options for when this move works. A move follow-up starts the next exchange from the position you choose.</p>
+ ${Array.from({length:MAX_FOLLOW_UPS},(_,i)=>{
+  const link=links[i],kind=link?.kind??'position',target=link?.position??position;
+  return `<fieldset class="follow-up-fields" data-follow-slot="${i}" ${link?'':'hidden disabled'}>
+  <legend>Follow-up ${i+1}</legend>
+  <div class="layout"><label class="input">Type<select name="kind${i}" data-follow-type>${options(kinds,kind)}</select></label>
+  <label class="input">Next position<select name="destination${i}" data-follow-destination>${positionOptions(target)}</select></label></div>
+  <label class="input space" data-follow-for="move" ${kind==='move'?'':'hidden'}>Next move<select name="nextMove${i}" data-follow-move ${kind==='move'?'required':'disabled'}>${followUpMoveOptions(target,link?.key)}</select></label>
+  <div class="layout space" data-follow-for="custom" ${kind==='custom'?'':'hidden'}>
+  <label class="input">Custom move name<input name="nextName${i}" maxlength="80" value="${html(link?.label??'')}" ${kind==='custom'?'required':'disabled'}></label>
+  <label class="input">Role<select name="nextIntent${i}" ${kind==='custom'?'':'disabled'}><option value="offense">Offense</option><option value="defense"${selected(link?.intent==='defense')}>Defense</option></select></label></div>
+  <button type="button" class="subtle small" data-action="remove-move-follow-up" aria-label="Remove follow-up ${i+1}">Remove</button></fieldset>`;
+ }).join('')}
+ <button type="button" class="soft space" data-action="add-move-follow-up" ${links.length===MAX_FOLLOW_UPS?'hidden':''}>+ Add follow-up</button></section>`;
+}
+function syncFollowUpFields(slot){
+ const kind=slot.querySelector('[data-follow-type]').value;
+ for(const group of slot.querySelectorAll('[data-follow-for]')){
+  group.hidden=group.dataset.followFor!==kind;
+  for(const input of group.querySelectorAll('input,select')){
+   input.disabled=group.hidden;input.required=!group.hidden&&(!input.name.startsWith('nextIntent'));
+  }
+ }
+}
+function toggleFollowUp(target,add){
+ const form=$('#move-form');if(!form)return;
+ const slot=add?form.querySelector('[data-follow-slot][hidden]'):target.closest('[data-follow-slot]');
+ if(!slot)return;
+ if(add){
+  slot.disabled=false;slot.hidden=false;
+  const destination=slot.querySelector('[data-follow-destination]');
+  destination.value=form.elements.position?.value??movePosition;
+  slot.querySelector('[data-follow-type]').value='position';
+  slot.querySelector('[data-follow-move]').innerHTML=followUpMoveOptions(destination.value);
+  slot.querySelector('input').value='';
+  slot.querySelector('[name^=nextIntent]').value='offense';
+  syncFollowUpFields(slot);slot.querySelector('[data-follow-type]').focus();
+ }else{slot.disabled=true;slot.hidden=true;}
+ const button=form.querySelector('[data-action="add-move-follow-up"]');
+ button.hidden=!form.querySelector('[data-follow-slot][hidden]');
+ if(!add)button.focus();
+}
 function moveManager(){
  const entries=movesForPosition(movePosition,state.moveLibrary,true);
  const edit=entries.find(x=>x.key===moveEdit);
  const custom=entries.filter(x=>x.custom), builtin=entries.filter(x=>!x.custom);
  const newMove=moveEdit==='new';
  const builtinEdit=!!edit&&!edit.custom;
- const row=m=>`<li><div><strong>${html(m.label)}</strong><span class="muted small">${m.intent==='offense'?'Offense':'Defense'}${m.hidden?' · Hidden':m.modified?' · Renamed':''}</span></div><div class="submission-actions">
+ const row=m=>`<li><div><strong>${html(m.label)}</strong><span class="muted small">${m.intent==='offense'?'Offense':'Defense'}${m.hidden?' · Hidden':m.renamed?' · Renamed':''}${m.followUps?.length?' · '+m.followUps.length+' follow-up'+(m.followUps.length===1?'':'s'):''}</span></div><div class="submission-actions">
  ${!m.hidden?`<button type="button" class="soft" data-move-command="edit" data-move-key="${html(m.key)}" aria-label="Edit ${html(m.label)}">Edit</button><button type="button" class="subtle" data-move-command="${m.custom?'delete':'hide'}" data-move-key="${html(m.key)}" aria-label="${m.custom?'Delete':'Hide'} ${html(m.label)}">${m.custom?'Delete':'Hide'}</button>`:''}
  ${m.modified?`<button type="button" class="subtle" data-move-command="restore" data-move-key="${html(m.key)}" aria-label="Restore ${html(m.label)}">Restore</button>`:''}</div></li>`;
  return `<section class="card move-manager" aria-labelledby="moves-heading">
@@ -469,6 +521,7 @@ function moveManager(){
  <label class="input space">Move name<input name="label" maxlength="80" required value="${html(edit?.label??'')}"></label>
  ${builtinEdit?`<p class="muted small space">Renaming this built-in move keeps its existing counters and transitions.</p>`:`<div class="layout space"><label class="input">Position<select name="position">${positionOptions(edit?.position??movePosition)}</select></label><label class="input">Role<select name="intent"><option value="offense"${selected(edit?.intent==='offense')}>Offense</option><option value="defense"${selected(edit?.intent==='defense')}>Defense</option></select></label></div>
  <label class="input space">Use defenses from (optional)<select name="reference">${referenceChoices(edit?.position??movePosition,edit?.reference)}</select><span>Choose a similar built-in move from the same position.</span></label>`}
+ ${followUpEditor(edit?.followUps??[],edit?.position??movePosition)}
  <div class="actions"><button type="submit" class="primary">Save move</button><button type="button" class="soft" data-move-command="cancel">Cancel</button></div></form>`:''}
  <h3 class="space">Custom moves</h3>${custom.length?`<ul class="saved-submissions" aria-label="Custom moves">${custom.map(row).join('')}</ul>`:'<p class="small muted space">No custom moves for this position yet.</p>'}
  <details class="move-builtins space"${showBuiltIns?' open':''}><summary>Built-in moves (${builtin.length})</summary><ul class="saved-submissions" aria-label="Built-in moves">${builtin.map(row).join('')}</ul></details></section>`;
@@ -505,7 +558,7 @@ function handleMoveCommand(command,key){
    applyMoveLibrary(library,favorites,'Custom move deleted. Saved timelines are unchanged.');
   }else if((command==='hide'||command==='restore')&&!entry.custom){
    library.overrides=library.overrides.filter(x=>x.position!==movePosition||x.key!==key);
-   if(command==='hide')library.overrides.push({position:movePosition,key,label:entry.label,hidden:true});
+   if(command==='hide')library.overrides.push({position:movePosition,key,label:entry.label,hidden:true,followUps:entry.followUps});
    updateMoveFavorite(favorites,entry,command==='hide'?'':entry.sourceLabel??entry.label);
    applyMoveLibrary(library,favorites,command==='hide'?'Built-in move hidden. You can restore it here.':'Original move restored.');
   }
@@ -521,17 +574,23 @@ function saveMove(form){
   const builtin=entry&&!entry.custom, position=builtin?entry.position:fields.get('position');
   const intent=builtin?entry.intent:correctMoveIntent(position,label,fields.get('intent'));
   if(!positionFor(position)||!intentions.includes(intent))return;
+  const candidates=[...form.querySelectorAll('[data-follow-slot]:not([hidden])')].map(slot=>{
+   const i=slot.dataset.followSlot, kind=fields.get('kind'+i);
+   return {kind,position:fields.get('destination'+i),key:fields.get('nextMove'+i),label:fields.get('nextName'+i),intent:fields.get('nextIntent'+i)};
+  });
+  const followUps=sanitizeFollowUps(candidates);
+  if(followUps.length!==candidates.length){notice('Choose a different, complete option for each follow-up.');return;}
   const conflict=other=>other.key!==entry?.key&&other.intent===intent&&normalizeMove(other.label)===normalizeMove(label);
   if([...builtInMoves(position),...movesForPosition(position,library,true)].some(conflict)){
    notice('That move name is already used for this position and role.');return;
   }
   if(builtin){
    library.overrides=library.overrides.filter(x=>x.position!==position||x.key!==entry.key);
-   library.overrides.push({position,key:entry.key,label,hidden:false});
+   library.overrides.push({position,key:entry.key,label,hidden:false,followUps});
   }else{
    if(!entry&&library.custom.length>=300){notice('The custom move library is full.');return;}
    const id=entry?.id??crypto.randomUUID();
-   library.custom=[...library.custom.filter(x=>x.id!==id),{id,position,intent,label,reference:fields.get('reference')}];
+   library.custom=[...library.custom.filter(x=>x.id!==id),{id,position,intent,label,reference:fields.get('reference'),followUps}];
   }
   if(entry)updateMoveFavorite(favorites,entry,entry.position===position&&entry.intent===intent?label:'');
   movePosition=position;
@@ -705,14 +764,21 @@ async function exportRecap(useShare){
  }catch{recapStatus.textContent='Could not export the recap image. Try again.';}
  finally{exportingRecap=false;}
 }
-function commitReaction(chosen){
+function commitReaction(chosen,followIndex=null){
  const start=planStart(), steps=planSteps();
  if(draft?.start!==start||timelineFinish(steps)||steps.length>=MAX_EXCHANGES||draft.from!==currentPosition(start,steps))return;
+ const follow=followIndex===null?null:followUpOptions(draft,state.moveLibrary).find(x=>x.index===followIndex);
+ if(followIndex!==null&&(!follow||follow.move&&steps.length>=MAX_EXCHANGES-1))return;
+ if(follow)chosen='success-followup:'+follow.position;
  const choices=responseChoices(draft.from,draft,state.selected);
  const step={from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen,...(draft.sourceLabel&&chosen.startsWith('success:')?{sourceLabel:draft.sourceLabel}:{}),aGame:isSavedAGameMove(draft.from,draft,state.aGame)};
  const manual=chosen.startsWith('success-manual:')&&!choices.successes.length&&savedResponse(step);
- const valid=chosen==='position:stay'||manual||[...choices.successes,...choices.counters,...choices.outcomes].some(x=>x.id===chosen);
- if(valid&&storeTimeline(start,[...steps,step],activeRestart()?fullPlanSteps():null)){restart=null;draft=null;render();$('#turn-heading')?.focus();}
+ const valid=!!follow||chosen==='position:stay'||manual||[...choices.successes,...choices.counters,...choices.outcomes].some(x=>x.id===chosen);
+ if(valid&&storeTimeline(start,[...steps,step],activeRestart()?fullPlanSteps():null)){
+  restart=null;
+  draft=follow?.move?{...follow.move,key:'followup',start,from:follow.position}:null;
+  render();$(draft?'#reaction-heading':'#turn-heading')?.focus();
+ }
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -759,10 +825,13 @@ document.addEventListener('click',e=>{
   return;
  }
  if(b.dataset.planMove&&!timelineFinish(planSteps())&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=visibleQuickMoves(from).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}
+ if(b.dataset.planFollowUp!==undefined){commitReaction('',Number(b.dataset.planFollowUp));return;}
  if(b.dataset.planReaction!==undefined){commitReaction(b.dataset.planReaction);return;}
  if(b.dataset.positionLog){openPositionLog(b.dataset.positionLog);return;}
  if(b.dataset.positionRoute&&positionFor(b.dataset.positionRoute)){positionTrail.push(positionNode);positionNode=b.dataset.positionRoute;draft=null;restart=null;render();$('#timeline-heading')?.focus();return;}
  switch(b.dataset.action){
+ case 'add-move-follow-up':toggleFollowUp(b,true);break;
+ case 'remove-move-follow-up':toggleFollowUp(b,false);break;
  case 'cancel-matchup':closeMatchupEditor();break;
  case 'confirm-landing':{const to=$('[data-success-landing]')?.value;if(positionFor(to))commitReaction('success-manual:'+to);break;}
  case 'settings-back':openSettingsSection('',settingsSection);break;
@@ -817,6 +886,11 @@ document.addEventListener('click',e=>{
 });
 content.addEventListener('change',async e=>{
  const t=e.target, k=t.dataset.pick;
+ if(t.matches('[data-follow-type]')){syncFollowUpFields(t.closest('[data-follow-slot]'));return;}
+ if(t.matches('[data-follow-destination]')){
+  t.closest('[data-follow-slot]').querySelector('[data-follow-move]').innerHTML=followUpMoveOptions(t.value);
+  return;
+ }
  if(k==='movePosition'){if(positionFor(t.value)){movePosition=t.value;moveEdit='';showBuiltIns=$('.move-builtins')?.open??false;refreshFocus('[data-pick="movePosition"]');}return;}
  if(t.matches('#move-form [name=position]')){
   const list=t.form.elements.reference;

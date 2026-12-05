@@ -27,6 +27,39 @@ export function builtInMoves(position){
  catalog.set(position,moves);return moves;
 }
 
+export const MAX_FOLLOW_UPS=3;
+export function sanitizeFollowUps(raw){
+ const result=[],seen=new Set();
+ for(const x of Array.isArray(raw)?raw.slice(0,MAX_FOLLOW_UPS):[]){
+  const position=x?.position,kind=x?.kind;
+  if(!positionFor(position))continue;
+  let item;
+  if(kind==='position')item={kind,position};
+  if(kind==='move'&&typeof x.key==='string'){
+   const valid=x.key.startsWith('custom:')?uuid.test(x.key.slice(7)):builtInMoves(position).some(y=>y.key===x.key);
+   if(valid)item={kind,position,key:x.key};
+  }
+  if(kind==='custom'){
+   const label=moveName(x.label),intent=correctMoveIntent(position,label,x.intent);
+   if(label&&intentions.includes(intent))item={kind,position,label,intent};
+  }
+  if(!item)continue;
+  const fingerprint=JSON.stringify([kind,position,item.key??normalizeMove(item.label),item.intent]);
+  if(seen.has(fingerprint))continue;
+  seen.add(fingerprint);result.push(item);
+ }
+ return result;
+}
+const links=value=>{const followUps=sanitizeFollowUps(value);return followUps.length?{followUps}:{};};
+export function followUpOptions(move,library){
+ return (move?.followUps??[]).flatMap((link,index)=>{
+  if(link.kind==='position')return [{index,position:link.position}];
+  if(link.kind==='custom')return [{index,position:link.position,move:{label:link.label,intent:link.intent}}];
+  const next=movesForPosition(link.position,library).find(x=>x.key===link.key);
+  return next?[{index,position:link.position,move:next}]:[];
+ });
+}
+
 export function sanitizeMoveLibrary(raw){
  const output={custom:[],overrides:[]};
  const taken=new Map(), entries=new Set(), ids=new Set();
@@ -40,10 +73,11 @@ export function sanitizeMoveLibrary(raw){
   let label=moveName(item.label)||original.label;
   const name=identity(original.intent,label);
   if(name!==original.key&&used(position).has(name))label=original.label;
-  if(label===original.label&&item.hidden!==true)continue;
+  const follow=links(item.followUps);
+  if(label===original.label&&item.hidden!==true&&!follow.followUps)continue;
   if(!used(position).has(name))used(position).add(name);
   entries.add(position+'|'+original.key);
-  output.overrides.push({position,key:original.key,label,hidden:item.hidden===true});
+  output.overrides.push({position,key:original.key,label,hidden:item.hidden===true,...follow});
  }
  for(const item of Array.isArray(raw?.custom)?raw.custom.slice(0,500):[]){
   const position=item?.position, label=moveName(item?.label), id=item?.id;
@@ -52,7 +86,7 @@ export function sanitizeMoveLibrary(raw){
   if(used(position).has(key))continue;
   const reference=defenseReference(position,item.reference);
   used(position).add(key);ids.add(id);
-  output.custom.push({id,position,intent,label,...(reference?{reference}:{})});
+  output.custom.push({id,position,intent,label,...(reference?{reference}:{}),...links(item.followUps)});
   if(output.custom.length===300)break;
  }
  return output;
@@ -64,7 +98,7 @@ export function movesForPosition(position,library,includeHidden=false){
   const o=overrides.get(x.key);
   if(!o)return [x];
   if(o.hidden&&!includeHidden)return [];
-  return [{...x,label:o.label,sourceLabel:x.label,hidden:o.hidden,modified:true}];
+  return [{...x,label:o.label,sourceLabel:x.label,hidden:o.hidden,modified:true,renamed:o.label!==x.label,...(o.followUps?{followUps:o.followUps}:{})}];
  });
  const custom=library.custom.filter(x=>x.position===position).map(x=>({...x,key:'custom:'+x.id,group:'Custom moves',custom:true}));
  return [...custom,...built];
@@ -75,5 +109,5 @@ export function presentMove(position,move,library){
  const entries=movesForPosition(position,library,true);
  const item=entries.find(x=>identity(x.intent,x.label)===name||x.key===name);
  if(item?.hidden)return null;
- return item?{...move,label:item.label,...(item.sourceLabel?{sourceLabel:item.sourceLabel}:{}),...(item.reference?{reference:item.reference}:{})}:move;
+ return item?{...move,label:item.label,...(item.sourceLabel?{sourceLabel:item.sourceLabel}:{}),...(item.reference&&!move.reference?{reference:item.reference}:{}),...(item.followUps?{followUps:item.followUps}:{})}:move;
 }
