@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LEGACY_KEY,SETUP_KEY,ROUND_PREFIX,readRounds,appendRounds,archiveLegacyRounds,writeSetup} from '../docs/storage.mjs';
+import {LEGACY_KEY,SETUP_KEY,ROUND_PREFIX,readRounds,appendRounds,archiveLegacyRounds,writeSetup,backupSnapshot} from '../docs/storage.mjs';
 
 function mockStorage(){
  const data=new Map();
@@ -42,4 +42,18 @@ test('concurrent imports deduplicate records and damaged batches never erase goo
  storage.setItem(ROUND_PREFIX+'bad','not json');
  assert.deepEqual(ids(storage),['A','B','shared']);
  assert.equal(readRounds(storage).unreadable,true);
+});
+
+test('backup reads the latest saved setup and rounds, not a stale tab',()=>{
+ const storage=mockStorage();
+ const defaults={height:'',aGame:{},timelines:{},moves:'',entries:[],view:'matchup'};
+ storage.setItem(LEGACY_KEY,JSON.stringify({moves:'Old move list',height:'5 ft 5 in'}));
+ writeSetup(storage,{height:'5 ft 6 in',aGame:{},unrelated:'not exported'});
+ const first=backupSnapshot(storage,defaults,'1.5.1','settings');
+ writeSetup(storage,{height:'5 ft 7 in',aGame:{top:{offense:'Backstep pass'}},timelines:{top:[{responseId:'counter:backstep:0'}]}});
+ appendRounds(storage,[round('current')],()=> 'current');
+ const second=backupSnapshot(storage,defaults,'1.5.1','settings');
+ assert.equal(first.backup.height,'5 ft 6 in');
+ assert.deepEqual(second.backup,{format:'counterweight',version:'1.5.1',height:'5 ft 7 in',aGame:{top:{offense:'Backstep pass'}},timelines:{top:[{responseId:'counter:backstep:0'}]},moves:'Old move list',view:'settings',entries:[round('current')]});
+ assert.equal(second.unreadable,false);
 });
