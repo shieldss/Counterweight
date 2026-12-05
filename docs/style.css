@@ -338,7 +338,7 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 
 .recap-video{display:inline-flex;align-items:center;gap:.5em;min-height:44px;margin-top:8px;padding:5px 12px;border:1px solid var(--accent-line);border-radius:12px;background:var(--raised);color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:.16em}
 
-/* Matchup and Positions share a high-contrast palette, not a layout. */
+/* Matchup defaults remain in use outside the belt themes. */
 .match-flow{
  --chart-you:#17385b;--chart-you-ink:#f4f9ff;--chart-you-soft:#bfd8f1;
  --chart-theirs:#4b3158;--chart-theirs-ink:#fff8ff;--chart-theirs-soft:#ebcfef;
@@ -346,6 +346,28 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
  --chart-position:#263549;--chart-position-ink:#f7faff;
  --chart-arrow:var(--muted);--chart-gutter:clamp(18px,5vw,32px);
 }
+[data-theme^="belt-"] .match-flow{
+ --chart-you:var(--belt-you);--chart-you-ink:var(--belt-you-ink);--chart-you-soft:var(--belt-you-soft);
+ --chart-theirs:var(--belt-theirs);--chart-theirs-ink:var(--belt-theirs-ink);--chart-theirs-soft:var(--belt-theirs-soft);
+ --chart-win:var(--belt-win);--chart-win-ink:var(--belt-win-ink);--chart-win-soft:var(--belt-win-soft);
+ --chart-position:var(--belt-position);--chart-position-ink:var(--belt-position-ink);--chart-arrow:var(--belt-arrow);
+}
+[data-theme="belt-white"][data-mode="light"] .match-flow :is(.move-bubble,.recap-lanes>div){
+ box-shadow:inset 0 0 0 1px var(--line)
+}
+[data-theme^="belt-"] .mast{border-bottom:3px solid var(--belt-tab)}
+[data-theme^="belt-"] .match-flow :is(.current-lanes,.position-suggestions,.leg-dilemmas) .turn-button,
+[data-theme^="belt-"] .match-flow .move-library-trigger{background:var(--belt-you-button);border-color:var(--belt-you-border)}
+[data-theme^="belt-"] .match-flow .outcomes-lane .turn-button{background:var(--belt-theirs-button);border-color:var(--belt-theirs-border)}
+[data-theme^="belt-"] .match-flow .current-lanes .success-button{background:var(--belt-win-button);border-color:var(--belt-win-border)}
+[data-theme^="belt-"] .match-flow .success-branch{border-color:var(--belt-win-border)}
+[data-theme^="belt-"] .match-flow .current-lanes .turn-button[aria-pressed=true]{
+ background:var(--chart-you-ink);color:var(--chart-you);border-color:var(--chart-you-ink);box-shadow:inset 3px 0 var(--belt-you-border)
+}
+[data-theme^="belt-"] .match-flow .current-lanes .turn-button[aria-pressed=true] small{color:inherit}
+[data-theme^="belt-"] .match-flow :is(.move-bubble.mine,.recap-lanes>div:first-child){--star-ink:var(--belt-star)}
+[data-theme^="belt-"] .match-flow .move-bubble.mine .selected-follow-up{--star-ink:#795000}
+[data-theme^="belt-"] .match-flow .response-source{color:var(--chart-theirs-soft)}
 .match-flow .timeline-track,.match-flow .recap-path{padding-inline-start:0}
 .match-flow .timeline-track::before,.match-flow .timeline-turn::before,
 .match-flow .recap-path::before,.match-flow .recap-exchange::before{display:none}
