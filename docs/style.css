@@ -231,3 +231,42 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .theme-swatch[aria-pressed=true]{border-color:var(--lime);background:var(--accent-surface)}
 .theme-swatch span{display:block;width:25px;height:25px;border-radius:50%;background:var(--swatch);border:1px solid var(--line)}
 @media(max-width:490px){.appearance-colors{grid-template-columns:1fr}.appearance-card .section-head button{white-space:nowrap}}
+
+/* The finished exchange becomes a shareable, annotated rehearsal recap. */
+.card.recap-panel{padding:0;overflow:clip;border-color:var(--accent-line)}
+.recap-hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(15px,4vw,32px);background:linear-gradient(125deg,var(--accent-surface),var(--secondary-surface))}
+.recap-hero::before{content:"";position:absolute;inset:-120px -125px auto auto;width:370px;aspect-ratio:1;z-index:-1;border-radius:50%;opacity:.24;background:repeating-radial-gradient(circle at center,transparent 0 16px,var(--accent-line) 17px 18px,transparent 19px 24px)}
+.recap-hero .section-head{align-items:flex-start;margin-bottom:20px}
+.recap-hero .eyebrow{display:block;line-height:1.35}
+.recap-hero #timeline-heading{color:var(--muted);font-size:1rem;margin-top:4px;letter-spacing:0}
+.recap-title h3{font-size:clamp(2rem,6.8vw,4.1rem);line-height:1;letter-spacing:-.063em;margin:8px 0;overflow-wrap:anywhere}
+.recap-title p{color:var(--muted);font-weight:700}
+.recap-pill{display:inline-block;border:1px solid var(--success-line);padding:5px 8px;border-radius:99px;background:var(--success-surface);color:var(--success-ink);font-size:.65rem;letter-spacing:.09em;font-weight:850}
+.recap-meta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin-top:20px;padding-top:11px;border-top:1px solid var(--accent-line)}
+.recap-meta .eyebrow,.recap-lanes .eyebrow{font-size:.65rem}
+.recap-meta b{display:block;margin-top:4px;overflow-wrap:anywhere}
+.recap-body{padding:clamp(12px,3vw,26px)}
+.recap-path-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.recap-path-head h3{font-size:1.12rem}
+.recap-share{display:flex;flex-wrap:wrap;gap:7px}
+.recap-share .primary,.recap-share .soft{min-height:44px;padding:7px 11px}
+.recap-path{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+.recap-exchange{border:1px solid var(--line);border-radius:14px;background:var(--raised);padding:10px;overflow-wrap:anywhere}
+.recap-exchange.recap-final{background:var(--success-surface);border-color:var(--success-line)}
+.recap-position{display:flex;align-items:center;gap:8px;font-size:.91rem;margin-bottom:9px}
+.recap-position span{border-radius:8px;background:var(--accent-surface);color:var(--lime);font-size:.74rem;font-weight:850;padding:4px 6px;min-width:25px;text-align:center}
+.recap-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.recap-lanes .eyebrow{display:block;margin-bottom:3px}
+.recap-lanes > div:nth-child(2){border-inline-start:1px solid var(--line);padding-inline-start:9px}
+.recap-lanes > div:nth-child(2) .eyebrow{color:var(--blue)}
+.recap-final .recap-lanes > div:nth-child(2) .eyebrow{color:var(--success-ink)}
+.recap-next{margin-top:9px;padding:5px 8px;border-radius:8px;background:var(--secondary-surface);font-size:.81rem;color:var(--muted)}
+.recap-next span{color:var(--blue);margin-inline-end:4px}
+.recap-note{margin:11px 0 13px}
+.recap-body .timeline-controls{margin:0}
+@media(max-width:390px){
+ .recap-share{width:100%}
+ .recap-share button{flex:1 1 auto}
+ .recap-lanes b{font-size:.85rem}
+ .recap-lanes > div:nth-child(2){padding-inline-start:7px}
+}

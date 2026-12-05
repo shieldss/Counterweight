@@ -48,3 +48,5 @@ When the opponent’s build is known, **Rehearse first** can prioritize a move-s
 **Settings → Appearance** offers the original Counterweight style, iOS, Material You and Glass, with independent Light, Dark or System modes. Use either suggested palette or custom primary and secondary colors. System follows light/dark only; a web app does not extract the Android wallpaper palette. Theme settings work offline, are saved locally, and travel in Counterweight JSON backups.
 
 A standing Russian tie (two-on-one) is offensive control. A successful entry opens **Russian tie · Controlling** and offers follow-ups. Grip breaks that actually return both players to neutral still lead to **Standing · Neutral**. Older saved branches retain their recorded outcomes.
+
+A completed timeline becomes a rehearsal recap. **Share recap** opens native file sharing where supported; **Save PNG** always exports a local image instead. The image contains the planned exchanges and finish, not matchup builds, weights, notes, or round logs. The recap and export work offline.

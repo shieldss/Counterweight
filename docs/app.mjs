@@ -1,3 +1,4 @@
+import {makeRecap,recapImage} from './recap.mjs';
 import {isRussianTie} from './russian-tie.mjs';
 import {themeStyles,themeModes,suggestions,sanitizeAppearance,appearanceTokens} from './appearance.mjs';
 import {submissionOptions} from './submissions.mjs';
@@ -89,25 +90,53 @@ function exchange(step,index){
 function libraryMoves(id){
  return intentions.flatMap(intent=>(positionCatalog[id]?.[intent]??[]).map(([group,moves])=>({intent,group,moves})));
 }
+function timelineReset(disabled){
+ return `<button type="button" class="subtle timeline-reset" data-action="timeline-clear" aria-label="Clear timeline and start over" title="Clear timeline and start over"${disabled?' disabled':''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.6 6.5M3 11V5m0 6h6"/></svg></button>`;
+}
+function timelineControls(full,count,rewinding,pending){
+ return full.length||pending?`<div class="timeline-controls">
+ ${full.length?`<button class="soft" data-action="timeline-back"${count===0?' disabled':''}>← Back one step</button>
+ <label class="input">Restart from step<select data-restart-step><option value="">Choose an exchange…</option>${full.map((step,index)=>`<option value="${index}"${selected(rewinding?.index===index)}>${index+1}. ${html(positionLabel(step.from))}</option>`).join('')}</select></label>`:''}
+ ${!full.length&&pending?'<button class="soft" data-action="timeline-cancel-move">Cancel move</button>':''}
+ </div>`:'';
+}
+function completedTimeline(recap,steps){
+ const count=recap.exchanges.length;
+ return `<section class="card recap-panel" aria-labelledby="timeline-heading">
+ <header class="recap-hero">
+ <div class="section-head"><div><span class="eyebrow">COUNTERWEIGHT · REHEARSAL RECAP</span><h2 id="timeline-heading" tabindex="-1">Timeline complete</h2></div>${timelineReset(false)}</div>
+ <div id="turn-heading" tabindex="-1" class="recap-title"><span class="recap-pill">✓ PLANNED FINISH</span><h3>${html(recap.finish)}</h3><p>${html(recap.finishPosition)}</p></div>
+ <div class="recap-meta"><div><span class="eyebrow">STARTING POSITION</span><b>${html(recap.start)}</b></div><div><span class="eyebrow">EXCHANGES</span><b>${String(count).padStart(2,'0')}</b></div></div>
+ </header>
+ <div class="recap-body"><div class="recap-path-head"><h3>The path</h3><div class="recap-share">
+ <button type="button" class="primary" data-action="share-recap">Share recap</button><button type="button" class="soft" data-action="save-recap">Save PNG</button></div></div>
+ <ol class="recap-path" aria-label="Planned exchanges">${recap.exchanges.map((row,i)=>`<li class="recap-exchange ${row.terminal?'recap-final':''}">
+ <p class="recap-position"><span aria-hidden="true">${String(i+1).padStart(2,'0')}</span><strong>${html(row.position)}</strong></p>
+ <div class="recap-lanes"><div><span class="eyebrow">Your move</span><b>${html(row.move)}</b>${row.aGame?aGameBadge:''}</div><div><span class="eyebrow">${html(row.outcome)}</span><b>${html(row.response)}</b></div></div>
+ ${row.next?`<p class="recap-next"><span aria-hidden="true">↓</span> ${row.same?'Stays in':'Next'}: <strong>${html(row.next)}</strong></p>`:''}
+ </li>`).join('')}</ol>
+ <p class="recap-note small muted">Practice plan, not a match result. The image doesn’t include your matchup details or notes.</p>
+ ${timelineControls(steps,count,null,false)}
+ </div></section>`;
+}
 function timeline(w=null){
  const start=planStart(), steps=planSteps(), current=currentPosition(start,steps), full=fullPlanSteps(), rewinding=activeRestart();
  const pending=draft?.start===start&&draft.from===current?draft:null;
  const responses=pending?responseChoices(current,pending,state.selected,{build:state.them,relativeWeight:state.weight}):null;
  const responseButton=(r,success=false)=>`<button type="button" class="turn-button ${success?'success-button':r.rehearseFirst?'priority-counter':''}" data-plan-reaction="${html(r.id)}">${r.rehearseFirst?'<span class="counter-priority-label">Rehearse first</span>':''}${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
  const research=responses?.counters[0]?.source, priority=responses?.counters.find(r=>r.rehearseFirst);
- const options=moveOptions(current,state.aGame), submissions=submissionOptions(current), finish=timelineFinish(steps);
- return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div><button type="button" class="subtle timeline-reset" data-action="timeline-clear" aria-label="Clear timeline and start over" title="Clear timeline and start over"${!full.length&&!pending?' disabled':''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.6 6.5M3 11V5m0 6h6"/></svg></button></div>
+ if(timelineFinish(steps)){
+  const recap=makeRecap(start,steps,state.aGame);
+  if(recap)return completedTimeline(recap,steps);
+ }
+ const options=moveOptions(current,state.aGame), submissions=submissionOptions(current);
+ return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div>${timelineReset(!full.length&&!pending)}</div>
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
  <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
- ${full.length||pending?`<div class="timeline-controls">
- ${full.length?`<button class="soft" data-action="timeline-back"${steps.length===0?' disabled':''}>← Back one step</button>
- <label class="input">Restart from step<select data-restart-step><option value="">Choose an exchange…</option>${full.map((step,index)=>`<option value="${index}"${selected(rewinding?.index===index)}>${index+1}. ${html(positionLabel(step.from))}</option>`).join('')}</select></label>`:''}
- ${!full.length&&pending?'<button class="soft" data-action="timeline-cancel-move">Cancel move</button>':''}
- </div>`:''}
+ ${timelineControls(full,steps.length,rewinding,pending)}
  ${rewinding?`<div class="restart-notice"><p role="status"><strong>Restarting at step ${rewinding.index+1}.</strong> Your original path stays saved until you choose a new outcome here.</p><button type="button" class="subtle" data-action="timeline-cancel-restart">Keep original path</button></div>`:''}
  <div class="timeline-track">
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
- ${finish?`<div class="timeline-turn timeline-finish" id="turn-heading" tabindex="-1"><span class="eyebrow">✓ SUBMISSION FINISH</span><h3>Timeline complete</h3><p class="small muted">${html(finish.label)} from ${html(positionLabel(finish.from))}. Go back to rehearse another branch.</p></div>`:`
  <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Go back a step or clear the timeline.</p>':
  `<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
@@ -120,7 +149,7 @@ function timeline(w=null){
  ${responses.successes.length?`<div class="turn-options">${responses.successes.map(r=>responseButton(r,true)).join('')}</div>`:''}
  ${!responses.successes.length?`<label class="input">Choose where you landed<select data-success-landing><option value="">Choose a position…</option>${positionOptions('')}</select></label><button class="turn-button success-button" type="button" data-action="confirm-landing" disabled>Record successful landing</button>`:''}</div>
  <details class="response-outcomes"><summary>Other position outcomes</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(r=>responseButton(r)).join('')}</div></details>`:'<p class="small muted">Choose your move to see successful landings and possible counters.</p>'}</div></div>`}
- <button type="button" class="subtle favorites-icon" data-edit-plan="${current}" aria-label="Edit favorites for this position" title="Edit favorites for this position"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6 18 11M4 20l5-1L21 7l-4-4L5 15l-1 5Z"/></svg></button></div>`}</div></section>`;
+ <button type="button" class="subtle favorites-icon" data-edit-plan="${current}" aria-label="Edit favorites for this position" title="Edit favorites for this position"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6 18 11M4 20l5-1L21 7l-4-4L5 15l-1 5Z"/></svg></button></div></div></section>`;
 }
 function storeTimeline(start,steps,expected=null){
  let latest=state.timelines;
@@ -368,6 +397,29 @@ clearTimelineDialog.addEventListener('close',()=>{
  draft=null;restart=null;render();$('#turn-heading')?.focus();
  notice('Timeline cleared. Matchup settings kept.');
 });
+let exportingRecap=false;
+function downloadRecap(blob){
+ const url=URL.createObjectURL(blob), link=document.createElement('a');
+ link.href=url;link.download='counterweight-rehearsal-recap.png';
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function exportRecap(useShare){
+ const recap=makeRecap(planStart(),planSteps(),state.aGame);
+ if(!recap||exportingRecap)return;
+ exportingRecap=true;
+ try{
+  const {tokens}=appearanceTokens(state.appearance,systemTheme.matches);
+  const png=await recapImage(recap,tokens,document.createElement('canvas'));
+  const file=new File([png],'counterweight-rehearsal-recap.png',{type:'image/png'});
+  if(useShare&&navigator.share&&navigator.canShare?.({files:[file]})){
+   try{await navigator.share({title:'Counterweight rehearsal recap',files:[file]});return;}
+   catch(error){if(error?.name==='AbortError')return;}
+  }
+  downloadRecap(png);notice('Recap image ready to share.');
+ }catch{notice('Could not create the recap image. Try again.');}
+ finally{exportingRecap=false;}
+}
 function commitReaction(chosen){
  const start=planStart(), steps=planSteps();
  if(draft?.start!==start||timelineFinish(steps)||steps.length>=MAX_EXCHANGES||draft.from!==currentPosition(start,steps))return;
@@ -417,6 +469,8 @@ document.addEventListener('click',e=>{
   }
   flowStart=editorPosition;draft=null;goto('flow',false);$('#timeline-heading')?.focus();break;
  }
+ case 'share-recap':void exportRecap(true);break;
+ case 'save-recap':void exportRecap(false);break;
  case 'timeline-clear':askClearTimeline();break;
  case 'timeline-back':restartAt(planSteps().length-1);break;
  case 'timeline-cancel-move':draft=null;render();$('#turn-heading')?.focus();break;
