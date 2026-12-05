@@ -92,11 +92,13 @@ function rewindIcon(index,current=false){
  const label=current?(enabled?`Back one step to step ${index+1}`:'No previous step'):`Restart from step ${index+1}`;
  return `<button type="button" class="step-rewind" data-rewind-step="${index}" aria-label="${label}" title="${label}"${enabled?'':' disabled'}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7-5 5 5 5M5 12h9a4 4 0 0 1 4 4v2"/></svg></button>`;
 }
+// Decorative connectors leave the DOM's move, outcome, and next-position order intact.
+const flowArrow='<span class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h22m-7-6 7 6-7 6"/></svg></span>';
 function exchange(step,index){
  const reaction=savedResponse(step), finish=reaction.terminal, won=finish||step.responseId?.startsWith('success');
  const favorite=step.aGame??isSavedAGameMove(step.from,step,state.aGame);
  return `<li class="timeline-turn archived-turn"><div class="turn-meta">${rewindIcon(index)}<b>${index+1}</b> <span>${html(positionLabel(step.from))}</span></div>
- <div class="lanes exchange-lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${finish?'submission':step.intent}</span><b>${html(step.label)}</b>${favorite?aGameBadge:''}</div><div class="move-bubble ${won?'won':'theirs'}"><span class="eyebrow">${finish?'✓ Submission':won?'✓ Move worked':step.responseId?.startsWith('counter:')?'Opponent counter':'Outcome'}</span><b>${html(reaction.label)}</b></div></div>${finish?'':`<p class="turn-to small"><span aria-hidden="true">↓</span> ${reaction.to===step.from?'Stays at':'Next:'} <strong>${html(positionLabel(reaction.to))}</strong></p>`}</li>`;
+ <div class="lanes exchange-lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${finish?'submission':step.intent}</span><b>${html(step.label)}</b>${favorite?aGameBadge:''}</div>${state.view==='matchup'?flowArrow:''}<div class="move-bubble ${won?'won':'theirs'}"><span class="eyebrow">${finish?'✓ Submission':won?'✓ Move worked':step.responseId?.startsWith('counter:')?'Opponent counter':'Outcome'}</span><b>${html(reaction.label)}</b></div></div>${finish?'':`<p class="turn-to small"><span aria-hidden="true">↓</span> ${reaction.to===step.from?'Stays at':'Next:'} <strong>${html(positionLabel(reaction.to))}</strong></p>`}</li>`;
 }
 function libraryMoves(id){
  return intentions.flatMap(intent=>(positionCatalog[id]?.[intent]??[]).map(([group,moves])=>({intent,group,moves})));
@@ -114,7 +116,7 @@ function timelineControls(full,count,rewinding,pending){
 function completedTimeline(recap,steps){
  const count=recap.exchanges.length;
  const video=submissionVideo(timelineFinish(steps)?.responseId,state.customSubmissions);
- return `<section class="card recap-panel" aria-labelledby="timeline-heading">
+ return `<section class="card recap-panel${state.view==='matchup'?' match-flow':''}" aria-labelledby="timeline-heading">
  <header class="recap-hero">
  <div class="section-head"><div><span class="eyebrow">COUNTERWEIGHT · REHEARSAL RECAP</span><h2 id="timeline-heading" tabindex="-1">Timeline complete</h2></div>${timelineReset(false)}</div>
  <div id="turn-heading" tabindex="-1" class="recap-title"><span class="recap-pill">✓ PLANNED FINISH</span><h3>${html(recap.finish)}</h3><p>${html(recap.finishPosition)}</p>${video?`<a class="recap-video" href="${html(video.url)}" target="_blank" rel="noopener noreferrer" aria-label="Watch ${html(recap.finish)} on ${video.platform}"><span aria-hidden="true">▶</span> Watch on ${video.platform}</a>`:''}</div>
@@ -123,9 +125,9 @@ function completedTimeline(recap,steps){
  <div class="recap-body">
  <div class="recap-path-head"><h3>Follow the path</h3>
  <button type="button" class="primary" data-action="open-recap" aria-haspopup="dialog">Share recap</button></div>
- <ol class="recap-path" aria-label="Planned exchanges">${recap.exchanges.map((row,i)=>`<li class="recap-exchange ${row.terminal?'recap-final':''}">
+ <ol class="recap-path" aria-label="Planned exchanges">${recap.exchanges.map((row,i)=>`<li class="recap-exchange ${row.terminal?'recap-final':row.outcome==='Move successful'?'recap-success':''}">
  <div class="recap-position">${rewindIcon(i)}<span aria-hidden="true">${String(i+1).padStart(2,'0')}</span><strong>${html(row.position)}</strong></div>
- <div class="recap-lanes"><div><span class="eyebrow">Your move</span><b>${html(row.move)}</b>${row.aGame?aGameBadge:''}</div><div><span class="eyebrow">${html(row.outcome)}</span><b>${html(row.response)}</b></div></div>
+ <div class="recap-lanes"><div><span class="eyebrow">Your move</span><b>${html(row.move)}</b>${row.aGame?aGameBadge:''}</div>${state.view==='matchup'?flowArrow:''}<div><span class="eyebrow">${html(row.outcome)}</span><b>${html(row.response)}</b></div></div>
  ${row.next?`<p class="recap-next"><span aria-hidden="true">↓</span> ${row.same?'Stays in':'Next'}: <strong>${html(row.next)}</strong></p>`:''}
  </li>`).join('')}</ol>
  <p class="recap-note small muted">Practice plan, not a match result. The image doesn’t include your matchup details or notes.</p>
@@ -162,7 +164,7 @@ function timeline(w=null){
   if(recap)return completedTimeline(recap,steps);
  }
  const options=moveOptions(current,state.aGame), submissions=finishesAt(current);
- return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':state.view==='positions'?'Position flow':'Matchup timeline'}</h2></div>${timelineReset(!full.length&&!pending)}</div>
+ return `<section class="card timeline-panel${state.view==='matchup'?' match-flow':''}"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':state.view==='positions'?'Position flow':'Matchup timeline'}</h2></div>${timelineReset(!full.length&&!pending)}</div>
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
  <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
  ${timelineControls(full,steps.length,rewinding,pending)}
@@ -171,14 +173,14 @@ function timeline(w=null){
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
  <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta">${rewindIcon(steps.length-1,true)}<b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Go back a step or clear the timeline.</p>':
- `${!pending?legDilemmas(current):''}${state.view==='positions'&&!pending&&!legPlaybooks[current]?positionSuggestions(current):''}<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
+ `${!pending?legDilemmas(current):''}${state.view==='positions'&&!pending&&!legPlaybooks[current]?positionSuggestions(current):''}<div class="lanes current-lanes${pending?' has-selection':''}"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
  <div class="move-library move-library-picker"><label class="move-library-trigger">
  <span aria-hidden="true">${pending?.key==='library'?html(pending.label):'Browse position moves'}</span>
  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7"/></svg>
  <select data-library-move aria-label="Browse position moves"><option value="">Choose a position move…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label>
  ${pending?.key==='library'&&isSavedAGameMove(current,pending,state.aGame)?aGameBadge:''}</div>
  ${submissions.length?`<details class="move-library submission-library"${state.view==='positions'?' open':''}><summary>Submissions (${submissions.length})</summary><p class="muted small">${positionFor(current)?.group==='legs'?'Check your division and gym rules before selecting a leg-lock finish.':'Select a ruleset-appropriate finish to end this plan.'}</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${item.custom?'<small>Saved submission</small>':''}${html(item.label)}${item.aGame||isSavedAGameMove(current,{label:item.label,intent:'offense'},state.aGame)?aGameBadge:''}</button>`).join('')}</div></details>`:''}</div>
- <div class="move-bubble theirs outcomes-lane"><h3 id="reaction-heading" tabindex="-1">Opponent options</h3>${responses?
+ ${state.view==='matchup'?flowArrow:''}<div class="move-bubble theirs outcomes-lane"><h3 id="reaction-heading" tabindex="-1">Opponent options</h3>${responses?
  `<p class="small muted">After <strong>${html(pending.label)}</strong></p>
  ${research?`<h4 class="counter-heading">Opponent counters</h4>${responses.reference?`<p class="small muted">Based on <strong>${html(responses.reference)}</strong></p>`:''}${priority?`<p class="small muted"><strong>${html(findBuild(state.them))}:</strong> ${html(priority.mechanic)}. Practice cue, not a prediction.</p>`:''}<div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
  <div class="success-branch"><h4>✓ Move successful</h4>
