@@ -1,7 +1,7 @@
 import {isRussianTie,correctMoveIntent} from './russian-tie.mjs';
 import {prioritizeCounters} from './build-counters.mjs';
 import {positionCatalog} from './position-catalog.mjs';
-import {submissionOptions} from './submissions.mjs';
+import {archivedCustomFinish,submissionOptions} from './submissions.mjs';
 import {successChoices} from './success-transitions.mjs';
 import {researchedCounters,resolveCounter,normalizeMove} from './counters.mjs';
 import {positionFor} from './positions.mjs';
@@ -136,6 +136,7 @@ export function responseChoices(from,move,cues=[],opponent=null){
  return {successes:successChoices(from,move.label),counters,outcomes,reference};
 }
 export function savedResponse(step){
+ if(step?.responseId?.startsWith?.('custom-submission:'))return archivedCustomFinish(step);
  if(step?.responseId?.startsWith?.('submission:')){
   const submission=submissionOptions(step.from).find(x=>x.id===step.responseId);
   return submission&&step.intent==='offense'&&cleanMove(step.label)===submission.label?{id:submission.id,label:'Opponent taps',to:step.from,terminal:true}:null;

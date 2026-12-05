@@ -50,3 +50,20 @@ test('10th Planet entries lead to distinct playbooks, with old lockdown landings
   assert.match(successChoices('rubber-bottom',move)[0].label,new RegExp(move,'i'));
  }
 });
+
+test('custom submissions are scoped, deduplicated, and remain readable in an archived plan',async()=>{
+ const {sanitizeCustomSubmissions}=await import('../docs/submissions.mjs');
+ const first='11111111-2222-4444-8888-123456789012', other='21111111-2222-4444-8888-123456789012';
+ const raw=[{id:first,position:'side',label:' My   side finish '},
+  {id:other,position:'side',label:'my side finish'},{id:other,position:'mount-top',label:'Kimura'},
+  {id:'31111111-2222-4444-8888-123456789012',position:'side',label:'Kimura'},
+  {id:'bogus',position:'side',label:'Invalid'}];
+ const custom=sanitizeCustomSubmissions(raw);
+ assert.equal(custom.length,2);
+ assert.deepEqual(submissionOptions('side',custom)[0],{id:'custom-submission:'+first,label:'My side finish',custom:true});
+ assert.ok(!submissionOptions('top',custom).some(x=>x.custom));
+ const snapshot={from:'side',label:'My side finish',intent:'offense',responseId:'custom-submission:'+first};
+ assert.deepEqual(sanitizeExchanges('side',[snapshot]),[snapshot]);
+ assert.equal(timelineFinish([snapshot]).label,'My side finish');
+ assert.deepEqual(sanitizeExchanges('top',[{...snapshot,from:'side'}]),[]);
+});
