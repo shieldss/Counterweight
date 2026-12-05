@@ -59,7 +59,7 @@ function matchupInputs(){
   position:state.position,myWeight:state.myWeight,theirWeight:state.theirWeight,opponentStyle:state.opponentStyle,
  };
 }
-let editorPosition=state.position, flowStart=state.position, draft=null, restart=null;
+let editorPosition=state.position, flowStart=state.position, draft=null, restart=null, clearRequest=null;
 const planStart=()=>state.view==='flow'?flowStart:state.position;
 const fullPlanSteps=()=>state.timelines[planStart()]??[];
 const activeRestart=()=>restart?.start===planStart()?restart:null;
@@ -85,7 +85,7 @@ function timeline(w=null){
  const responseButton=(r,success=false)=>`<button type="button" class="turn-button ${success?'success-button':''}" data-plan-reaction="${html(r.id)}">${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
  const research=responses?.counters[0]?.source;
  const options=moveOptions(current,state.aGame), submissions=submissionOptions(current), finish=timelineFinish(steps);
- return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div></div>
+ return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div><button type="button" class="subtle timeline-reset" data-action="timeline-clear" aria-label="Clear timeline and start over" title="Clear timeline and start over"${!full.length&&!pending?' disabled':''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.6 6.5M3 11V5m0 6h6"/></svg></button></div>
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
  <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
  ${full.length||pending?`<div class="timeline-controls">
@@ -98,7 +98,7 @@ function timeline(w=null){
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
  ${finish?`<div class="timeline-turn timeline-finish" id="turn-heading" tabindex="-1"><span class="eyebrow">✓ SUBMISSION FINISH</span><h3>Timeline complete</h3><p class="small muted">${html(finish.label)} from ${html(positionLabel(finish.from))}. Go back to rehearse another branch.</p></div>`:`
  <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
- ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Undo a step to revise it.</p>':
+ ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Go back a step or clear the timeline.</p>':
  `<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}${move.favorite?' · favorite':''}</small>${html(move.label)}</button>`).join('')}</div>
  <details class="move-library"${pending?.key==='library'?' open':''}><summary>Browse position moves</summary><label class="input">Choose a move<select data-library-move><option value="">Choose…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label></details>
  ${submissions.length?`<details class="move-library submission-library"><summary>Submissions (${submissions.length})</summary><p class="muted small">Select a ruleset-appropriate finish to end this plan.</p><div class="turn-options">${submissions.map(item=>`<button type="button" class="turn-button success-button" data-plan-finish="${html(item.id)}">${html(item.label)}</button>`).join('')}</div></details>`:''}</div>
@@ -116,9 +116,10 @@ function storeTimeline(start,steps,expected=null){
  try{const saved=readSetup(localStorage,SETUP_KEY);if(Object.hasOwn(saved,'timelines'))latest=sanitizeTimelines(saved.timelines);}
  catch{if(expected){notice('Could not read the saved plan. No exchanges were replaced.');return false;}}
  if(expected&&JSON.stringify(latest[start]??[])!==JSON.stringify(expected)){
-  state.timelines=latest;restart=null;draft=null;render();$('#turn-heading')?.focus();notice('The plan changed in another window. Choose a restart point again.');return false;
+  state.timelines=latest;restart=null;draft=null;render();$('#turn-heading')?.focus();notice('The plan changed in another window. Review it and try again.');return false;
  }
- const timelines={...latest,[start]:steps};
+ const timelines={...latest};
+ if(steps.length)timelines[start]=steps;else delete timelines[start];
  if(!persist({timelines}))return false;
  state.timelines=timelines;
  return true;
@@ -292,6 +293,28 @@ $('#logclose').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>focusReturn?.focus());
 function update(key,value){state[key]=value;persist({[key]:value});}
 function refreshFocus(selector){render();content.querySelector(selector)?.focus({preventScroll:true});}
+const clearTimelineDialog=$('#clear-timeline-dialog');
+function askClearTimeline(){
+ const start=planStart(), steps=fullPlanSteps();
+ if(!steps.length){
+  if(draft?.start===start){draft=null;restart=null;render();$('#turn-heading')?.focus();}
+  return;
+ }
+ clearRequest={start,steps};
+ $('#clear-timeline-note').textContent=`Remove ${steps.length} saved ${steps.length===1?'exchange':'exchanges'} starting from ${positionLabel(start)}. Matchup settings, favorites, other timelines, and round logs stay saved.`;
+ clearTimelineDialog.returnValue='';
+ clearTimelineDialog.showModal();
+}
+clearTimelineDialog.addEventListener('close',()=>{
+ const request=clearRequest;
+ clearRequest=null;
+ if(clearTimelineDialog.returnValue!=='clear'||!request||request.start!==planStart()){
+  $('[data-action="timeline-clear"]')?.focus();return;
+ }
+ if(!storeTimeline(request.start,[],request.steps))return;
+ draft=null;restart=null;render();$('#turn-heading')?.focus();
+ notice('Timeline cleared. Matchup settings kept.');
+});
 function commitReaction(chosen){
  const start=planStart(), steps=planSteps();
  if(draft?.start!==start||timelineFinish(steps)||steps.length>=MAX_EXCHANGES||draft.from!==currentPosition(start,steps))return;
@@ -336,6 +359,7 @@ document.addEventListener('click',e=>{
   }
   flowStart=editorPosition;draft=null;goto('flow',false);$('#timeline-heading')?.focus();break;
  }
+ case 'timeline-clear':askClearTimeline();break;
  case 'timeline-back':restartAt(planSteps().length-1);break;
  case 'timeline-cancel-move':draft=null;render();$('#turn-heading')?.focus();break;
  case 'timeline-cancel-restart':restart=null;draft=null;render();$('#turn-heading')?.focus();break;

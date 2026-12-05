@@ -183,3 +183,10 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 .matchup-form-top button{white-space:nowrap}
 .favorites-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;margin-top:12px;color:var(--lime)}
 .favorites-icon svg{width:18px;height:18px}
+
+.timeline-reset{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;color:var(--muted)}
+.timeline-reset svg{width:21px;height:21px}
+.timeline-reset:disabled{opacity:.45;cursor:default}
+.reset-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
+.reset-actions button{min-height:44px}
+.reset-confirm{border-color:#a77867;background:#4b302a;color:#ffdfd4}
