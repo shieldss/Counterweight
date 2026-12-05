@@ -1,4 +1,4 @@
-const CACHE='counterweight-shell-v1.12.1';
+const CACHE='counterweight-shell-v1.12.2';
 const scope=new URL(self.registration.scope);
 const root=new URL('./',scope);
 const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./storage.mjs','./planner.mjs','./position-catalog.mjs','./height.mjs','./counters.mjs','./success-transitions.mjs','./submissions.mjs','./build-counters.mjs','./appearance.mjs','./russian-tie.mjs','./recap.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
