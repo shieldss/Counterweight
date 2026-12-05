@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151a1a"><meta name="description" content="Counterweight: no-gi jiu-jitsu game plans for every matchup.">
+<link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css"><title>Counterweight | Jiu-jitsu matchup planner</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="shell mast"><a class="brand" href="./" aria-label="Counterweight home"><img src="./icon.svg" alt="" width="38" height="38"><span>Counterweight<small>JIU-JITSU PLAYBOOK</small></span></a><span class="badge" id="connection">No-gi</span></header>
+<main class="shell" id="main">
+<section class="hero"><span class="eyebrow">THE MATCHUP PLANNER</span><h1>Read the round.</h1><p>Choose the builds. Adjust for weight. Keep the parts of your game that already work.</p></section>
+<nav class="tabs" aria-label="App sections"><button aria-current="page" data-view="matchup">Matchup</button><button data-view="flow">Game flow</button><button data-view="journal">Round log</button><button data-view="profile">My game</button></nav>
+<div id="content"></div>
+<div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+<footer><span>COUNTERWEIGHT</span><span>No accounts · Your data stays on this device</span><button id="install" hidden>Install app</button><span id="installhelp">Android: Chrome menu → Add to Home screen.</span></footer>
+</main>
+<dialog id="round"><form id="logform"><div class="dialog-top"><h2>Log a round</h2><button class="subtle" type="button" id="logclose" aria-label="Close round log">Close</button></div><div id="logfields"></div><div id="logerror" role="alert"></div><button class="primary" type="submit">Save round</button></form></dialog>
+<noscript>Counterweight needs JavaScript to show the playbook and save rounds.</noscript>
+<script type="module" src="./app.mjs"></script>
+</body></html>
