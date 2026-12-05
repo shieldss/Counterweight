@@ -6,7 +6,7 @@ import {legPlaybooks,legMoveByKey,legSources,legRules,legSafety,legFollowUp} fro
 import {suggestedRoutes} from './position-recommendations.mjs';
 import {makeRecap,layoutRecap,paintRecapPoster,loadRecapArtwork,slideBlob} from './recap.mjs';
 import {isRussianTie} from './russian-tie.mjs';
-import {themeStyles,themeModes,suggestions,sanitizeAppearance,appearanceTokens} from './appearance.mjs';
+import {themeStyles,beltThemes,themeModes,suggestions,sanitizeAppearance,appearanceTokens,beltVisuals} from './appearance.mjs';
 import {cleanSubmissionName,sanitizeCustomSubmissions,sanitizeSubmissionAGame,submissionOptions} from './submissions.mjs';
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
@@ -387,13 +387,15 @@ function paintAppearance(settings=state.appearance){
 function appearanceCard(){
  const {style,mode}=state.appearance, theme=themeStyles[style], source=paletteSource||theme.source;
  const palette=suggestions[source];
+ const styles=Object.entries(themeStyles);
+ const themeOptions=entries=>entries.map(([id,v])=>`<option value="${id}"${selected(id===style)}>${html(v.label)}</option>`).join('');
  const controls=(role,title,desc)=>{
   const hex=state.appearance[role]||theme[role];
   return `<section class="appearance-color"><label class="color-picker"><span><strong>${title} color</strong><small>${desc}</small></span><input type="color" value="${hex}" data-appearance-color="${role}" aria-label="${title} color"></label>
   <div class="theme-swatches" role="group" aria-label="${title} color suggestions">${palette[role].map(([label,value])=>`<button type="button" class="theme-swatch" data-swatch="${role}" data-color="${value}" aria-pressed="${hex===value}" aria-label="${title} · ${html(label)}" title="${html(label)}"><span style="--swatch:${value}"></span></button>`).join('')}</div></section>`;
  };
  return `<section class="card appearance-card" id="appearance-card"><div class="section-head"><div><span class="eyebrow">MAKE IT YOURS</span><h2 tabindex="-1">Appearance</h2></div><button type="button" class="subtle" data-action="reset-theme-colors">Reset colors</button></div>
- <div class="layout appearance-options"><label class="input">Theme style<select data-appearance-setting="style">${Object.entries(themeStyles).map(([id,v])=>`<option value="${id}"${selected(id===style)}>${html(v.label)}</option>`).join('')}</select></label>
+ <div class="layout appearance-options"><label class="input">Theme style<select data-appearance-setting="style"><optgroup label="App styles">${themeOptions(styles.filter(([id])=>!beltThemes[id]))}</optgroup><optgroup label="Belt themes">${themeOptions(styles.filter(([id])=>beltThemes[id]))}</optgroup></select></label>
  <label class="input">Appearance mode<select data-appearance-setting="mode">${options(themeModes,mode)}</select><span>System follows your device’s light or dark setting.</span></label></div>
  <label class="input space">Color suggestions<select data-palette-source>${Object.entries(suggestions).map(([id,v])=>`<option value="${id}"${selected(id===source)}>${html(v.label)}</option>`).join('')}</select></label>
  <div class="layout appearance-colors space">${controls('primary','Primary','Buttons and your side of the timeline.')}${controls('secondary','Secondary','Opponent options and focus outlines.')}</div>
@@ -788,7 +790,7 @@ async function openRecap(trigger){
   const canvas=document.createElement('canvas');
   canvas.setAttribute('role','img');
   canvas.setAttribute('aria-label',`Path to ${recap.finish} from ${recap.start}. ${plan.count} planned ${plan.count===1?'exchange':'exchanges'}.`);
-  if(!paintRecapPoster(recap,plan,canvas,image))throw Error('Poster unavailable');
+  if(!paintRecapPoster(recap,plan,canvas,image,beltVisuals(state.appearance,systemTheme.matches)))throw Error('Poster unavailable');
   recapGraphic.replaceChildren(canvas);
   const blob=await slideBlob(canvas);
   if(!recapDialog.open||activePoster!==poster)return;

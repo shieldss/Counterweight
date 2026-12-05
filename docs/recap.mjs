@@ -82,12 +82,13 @@ export function recapHeading(ctx,finish,width,hero){
  return {lines:[String(finish)],size:10,gap:12,y:121};
 }
 
-export function paintRecapPoster(recap,plan,canvas,art){
+export function paintRecapPoster(recap,plan,canvas,art,belt=null){
  const ctx=canvas.getContext('2d');
  if(!ctx||!plan)return false;
  canvas.width=W;canvas.height=H;
- const mint='#a5f5cd', white='#f4f5e9', dim='#adbed0', route='#bfd8f1';
- const colors=recapFlowPalette;
+ const base=belt?.base??'#091321', mint=belt?.accent??'#a5f5cd',white=belt?.ink??'#f4f5e9';
+ const dim=belt?.muted??'#adbed0',route=belt?.arrow??'#bfd8f1',line=belt?.line??'#365666';
+ const colors=belt?.lanes??recapFlowPalette;
  const {cells,hero,columns,count}=plan;
  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
  function text(s,x,y,size,weight,color,max){
@@ -111,7 +112,7 @@ export function paintRecapPoster(recap,plan,canvas,art){
  }
  function arrow(points,color,small=false){
   const line=small?2:3, tip=small?6:9;
-  pline(points,'#091321',line+4);pline(points,color,line);
+  pline(points,base,line+4);pline(points,color,line);
   const [x,y]=points.at(-1),[a,b]=points.at(-2),theta=Math.atan2(y-b,x-a);
   pline([[x-tip*Math.cos(theta-.55),y-tip*Math.sin(theta-.55)],[x,y],[x-tip*Math.cos(theta+.55),y-tip*Math.sin(theta+.55)]],color,line);
  }
@@ -150,26 +151,36 @@ export function paintRecapPoster(recap,plan,canvas,art){
   const stack=labelSize+body.size+offset+(body.lines.length-1)*gap;
   const lead=box.h>145?Math.max(padY,Math.round((box.h-stack)/2+labelSize)):padY;
   rounded(box,style.fill,compact?7:14);
+  if(belt?.outlineLanes){ctx.strokeStyle=line;ctx.lineWidth=1.5;ctx.stroke();}
   fit(label,box.x+inset,box.y+lead,bodyWidth,labelSize,labelSize,850,style.soft);
   if(flag)text('★',box.x+box.w-inset-labelSize,box.y+lead,labelSize,950,style.soft);
   const y=box.y+Math.min(box.h-5-(body.lines.length-1)*gap,lead+body.size+offset);
   body.lines.forEach((line,i)=>fit(line,box.x+inset,y+i*gap,bodyWidth,body.size,body.size,850,style.ink));
  }
- rect(0,0,W,H,'#091321');
+ rect(0,0,W,H,base);
  const artW=hero>=365?865:786, artX=W-artW;
  if(art?.naturalWidth){
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,hero);ctx.clip();
   const scaledH=art.naturalHeight*artW/art.naturalWidth;
+  if(belt)ctx.filter='grayscale(100%)';
   ctx.drawImage(art,artX,Math.max(-18,Math.min(0,(hero-scaledH)*.24)),artW,scaledH);
   ctx.restore();
+  if(belt)rect(artX,0,artW,hero,belt.accent+'20');
  }
  const fade=ctx.createLinearGradient(0,0,790,0);
- fade.addColorStop(0,'#091321'); fade.addColorStop(.24,'#091321');fade.addColorStop(.6,'#091321c4');fade.addColorStop(1,'#09132100');
+ fade.addColorStop(0,base);fade.addColorStop(.24,base);fade.addColorStop(.6,base+'c4');fade.addColorStop(1,base+'00');
  rect(0,0,W,hero,fade);
  const shade=ctx.createLinearGradient(0,hero*.62,0,hero);
- shade.addColorStop(0,'#09132100');shade.addColorStop(1,'#091321');
+ shade.addColorStop(0,base+'00');shade.addColorStop(1,base);
  rect(0,hero*.62,W,hero*.38,shade);
- for(let i=0;i<5;i++)pline([[58+i*17,hero-23],[68+i*17,hero-38]],i<3?mint:'#365666',2);
+ if(belt){
+  // A woven rank-bar motif, not a claim about the athlete's rank.
+  const x=846,y=34,w=178,h=36;
+  rounded({x:x-2,y:y-2,w:w+4,h:h+4},line,7);
+  rounded({x,y,w,h},belt.strip,5);
+  rounded({x:x+35,y,w:w-35,h},belt.tab,5);
+  fit(belt.label.toUpperCase(),x+49,y+24,116,17,12,850,belt.stripeInk);
+ }else for(let i=0;i<5;i++)pline([[58+i*17,hero-23],[68+i*17,hero-38]],i<3?mint:line,2);
  rect(57,39,6,26,mint);
  text('COUNTERWEIGHT   /   NO-GI PLAYBOOK',78,59,20,800,mint);
  const heading=recapHeading(ctx,recap.finish,515,hero);
@@ -181,8 +192,8 @@ export function paintRecapPoster(recap,plan,canvas,art){
  });
  ctx.restore();
  const subtitleY=heading.y+heading.gap*(heading.lines.length-1)+34;
- fit('from '+recap.start,58,subtitleY,760,hero>=365?30:25,17,800,mint);
- pline([[56,hero+9],[252,hero+9],[269,hero-8],[1024,hero-8]],'#365666',2);
+ fit('from '+recap.start,58,subtitleY,belt?595:760,hero>=365?30:25,17,800,mint);
+ pline([[56,hero+9],[252,hero+9],[269,hero-8],[1024,hero-8]],line,2);
  text('PLANNED PATH',56,hero+49,18,900,mint);
  text(pad(count)+' '+(count===1?'EXCHANGE':'EXCHANGES'),846,hero+49,17,850,dim,178);
  const last=cells.at(-1);
@@ -217,9 +228,9 @@ export function paintRecapPoster(recap,plan,canvas,art){
  });
  rounded({x:56,y:1182,w:968,h:103},colors.finish.fill,14);
  const finishMark=last.aGame?'★ A-GAME FINISH':'✓ PLANNED FINISH';
- text(finishMark,76,1213,18,900,mint);
- fit(recap.finish,76,1260,624,46,19,950,white);
- fit(recap.finishPosition,721,1259,282,20,14,800,mint);
+ text(finishMark,76,1213,18,900,belt?colors.finish.soft:mint);
+ fit(recap.finish,76,1260,624,46,19,950,belt?colors.finish.ink:white);
+ fit(recap.finishPosition,721,1259,282,20,14,800,belt?colors.finish.soft:mint);
  text('TRAINING PLAN  /  NOT A MATCH RESULT',56,1322,17,850,dim);
  text('COUNTERWEIGHT',858,1322,17,850,mint,166);
  return true;
