@@ -1,6 +1,7 @@
 // Original labels for sport practice; the references document vocabulary and
 // positional systems, not that one option is optimal against any opponent.
 export const catalogSources={
+ russian:['Penn Wrestling: Russian tie','https://pennathletics.com/story.aspx?file_date=1-23-2009&filename=5771ab94e4b0028e7235e81c_131492742414115936'],
  planet:['10th Planet Jiu Jitsu: technique index','https://www.10thplanetjj.com/techniques/'],
  planetArchive:['10th Planet Jiu Jitsu: technique archive','https://www.10thplanetjj.com/techniques-archive/'],
  road:['Stephan Kesting: positional roadmap','https://www.grapplearts.com/a-roadmap-for-grappling/'],
@@ -33,11 +34,16 @@ const row=(refs,ov,ot,dv,dt)=>({
  defense:[['Frames, base & retention',list(dv)],['Escapes & resets',list(dt)]],
 });
 export const positionCatalog={
- standing:row('wrestle wrestleDef',
+ standing:row('wrestle wrestleDef russian',
   'Inside tie|Collar tie|Russian tie (two-on-one)|Underhook clinch|Over-under clinch|Rear body lock',
   'Single-leg takedown|Single-leg entry|Double-leg entry|Ankle pick|Arm drag to rear body lock|Snap-down to front control|Go-behind',
   'Inside head position|Stance and motion|Hand block to regain distance|Whizzer against a single leg|Hip-facing base against a body lock',
   'Sprawl to squared stance|Clear the collar tie and reset|Circle off a body lock|Recover stance after grip break|Turn in to face the opponent'),
+ 'russian-tie':row('russian wrestle wrestleDef',
+  'Retain the two-on-one|Re-establish the Russian tie',
+  'Ankle pick from Russian tie|Go-behind to top turtle',
+  'Maintain a balanced stance|Keep inside head position',
+  'Release and square up|Disengage to neutral standing'),
  seated:row('open fundamentals retention planet',
   'Sit-up guard|Shin-to-shin guard|Seated butterfly|Seated half guard|Two-on-one seated control',
   'Shin-to-shin to single-leg X|Sit-up wrestle-up|Arm drag to back exposure|Enter underhook half guard|Enter a butterfly sweep|Enter Lockdown',

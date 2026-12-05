@@ -1,3 +1,4 @@
+import {isRussianTie} from './russian-tie.mjs';
 // Positional landings for sport practice. A recorded success is conditioned on
 // where the exchange actually settles; it is not a prediction or a scoring rule.
 // Positional taxonomy: https://www.grapplearts.com/a-roadmap-for-grappling/
@@ -8,6 +9,11 @@ import {positionCatalog} from './position-catalog.mjs';
 import {positionFor,positionLabel} from './positions.mjs';
 
 const routes={
+ 'russian-tie':`
+ open-top,top,side,turtle-top:Single-leg takedown from Russian tie|Ankle pick from Russian tie
+ turtle-top:Go-behind to top turtle
+ standing:Recover standing stance|Release and square up|Disengage to neutral standing
+ `,
  'lockdown-bottom':`
  open-top,top,side:Come on top from Lockdown|Electric Chair sweep|Plan B sweep
  bottom:Release to regular half guard|Return to regular half guard
@@ -348,6 +354,7 @@ const samePosition=(from,key)=>specificSuccess[from]?.[key]??
 /** Return supported success branches. Unknown labels have no inferred landing. */
 export function successChoices(from,label){
  if(!positionFor(from))return [];
+ if(from==='standing'&&isRussianTie(label))return [{id:'success:russian-tie',to:'russian-tie',label:'You establish the Russian tie and retain the standing two-on-one.'}];
  const key=moveKey(label);
  const targets=table.get(from)?.get(key);
  // Untabled catalog controls, frames and internal variants can succeed without

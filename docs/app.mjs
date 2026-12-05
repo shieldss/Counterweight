@@ -1,3 +1,4 @@
+import {isRussianTie} from './russian-tie.mjs';
 import {themeStyles,themeModes,suggestions,sanitizeAppearance,appearanceTokens} from './appearance.mjs';
 import {submissionOptions} from './submissions.mjs';
 import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
@@ -144,7 +145,7 @@ function favoriteSelect(intent,id){
  const saved=state.aGame[id]?.[intent]??'';
  const suggested=positionMoves(id)[intent];
  const sourced=positionCatalog[id]?.[intent]??[];
- const personal=String(state.moves||'').split(/[,\n]/).map(cleanMove).filter(Boolean);
+ const personal=String(state.moves||'').split(/[,\n]/).map(cleanMove).filter(label=>label&&!(id==='standing'&&intent==='defense'&&isRussianTie(label)));
  const groups=[['Starter option',[suggested]],...sourced,['From My Game',personal]];
  // Keep the exact saved label selectable if a catalog spelling differs.
  const seen=new Set();
@@ -161,6 +162,7 @@ function favoriteSelect(intent,id){
  return `<section class="editor-move ${intent}"><div class="editor-move-heading"><span class="move-symbol">${pickIcon(intent)}</span><div><h4>${isOffense?'Offense':'Defense'}</h4><p class="small muted">${isOffense?'How you want to advance.':'How you want to stay safe or recover.'}</p></div></div>
  <label class="input">Favorite ${intent} move<select name="${intent}" data-favorite-select><option value="">Use suggested move</option>${markup}<option value="__custom"${selected(custom)}>Enter a custom move…</option></select></label><label class="input space" ${custom?'':'hidden'}>Custom ${intent} move<input name="${intent}Custom" maxlength="80" value="${custom?html(saved):''}" ${custom?'required':'disabled'}></label>
  <div class="editor-reference-picker" data-reference-picker="${intent}" ${showReference?'':'hidden'}><label class="input">Use defenses from<select name="${intent}Reference" ${showReference?'':'disabled'}><option value="">None · choose outcomes manually</option>${referenceGroups}</select></label><p class="small muted">Optional. Pick a similar move from this position. Your custom name stays the same.</p></div>
+ <p class="small muted" data-russian-offense="${intent}" ${id==='standing'&&intent==='defense'&&isRussianTie(saved)?'':'hidden'}>The Russian tie appears under offense in the timeline.</p>
  <div class="editor-preview"><span class="eyebrow" data-preview-kind="${intent}">${saved?'Favorite':'Suggested'}</span><b data-preview-value="${intent}">${html(saved||suggested)}</b></div></section>`;
 }
 function aGameEditor(){
@@ -588,6 +590,7 @@ function previewFavorite(form,intent){
  const option=form.elements[intent].value;
  const custom=option==='__custom';
  const value=custom?cleanMove(form.elements[intent+'Custom'].value):option.slice(5);
+ form.querySelector('[data-russian-offense="'+intent+'"]').hidden=editorPosition!=='standing'||intent!=='defense'||!isRussianTie(value);
  const picker=form.querySelector('[data-reference-picker="'+intent+'"]');
  const show=!!option&&!defenseReference(editorPosition,value);
  picker.hidden=!show;

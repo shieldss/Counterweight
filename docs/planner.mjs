@@ -1,3 +1,4 @@
+import {isRussianTie,correctMoveIntent} from './russian-tie.mjs';
 import {prioritizeCounters} from './build-counters.mjs';
 import {positionCatalog} from './position-catalog.mjs';
 import {submissionOptions} from './submissions.mjs';
@@ -8,10 +9,11 @@ import {positionFor} from './positions.mjs';
 // Offense, defense, then possible opponent reactions in the order of each
 // position's verified transitions. These are scenarios to rehearse, not odds.
 const tactics={
+ 'russian-tie':['Single-leg takedown from Russian tie','Recover standing stance',['They retain open guard when the takedown settles','They trap one leg as you come on top','They turtle and you stay on top','They disengage and you return to neutral']],
  'lockdown-bottom':['Come on top from Lockdown','Release to regular half guard',['They lose their base and you come up in open guard','They lose their leg line and you settle side control','They clear the Lockdown but you retain half guard']],
  'rubber-bottom':['Establish Mission Control','Reset to a familiar guard',['They posture and you return to closed guard','They open the guard and you recover your leg line','They clear your legs and settle side control']],
  'truck-top':['Advance to the back','Reset without forcing control',['They turn and you follow to back control','They turn into you and you settle side control','They recover open guard']],
- standing:['Angle to a takedown entry','Reset your stance and distance',['They stay connected and play open guard','They follow you to seated guard','They sit to guard first']],
+ standing:['Angle to a takedown entry','Reset your stance and distance',['They stay connected and play open guard','They follow you to seated guard','They sit to guard first','They let you establish the Russian tie']],
  seated:['Connect into half guard','Recover your inside position',['They come close enough to establish hooks','They step in and leave a leg available','They drive forward and make you play supine']],
  'closed-bottom':['Create an angle for a sweep','Recover an active guard',['They post and you come on top','They stand and open your guard','They retreat and give you space to sit up']],
  'closed-top':['Open the guard with balance','Rebuild posture and base',['They open their legs and keep open guard','They catch one leg on the way past','They off-balance you and come on top']],
@@ -71,12 +73,16 @@ export function defenseReferences(id){
 export function defenseReference(id,value){
  const key=normalizeMove(cleanMove(value));
  if(!key)return '';
+ if(id==='standing'&&isRussianTie(key))return 'Russian tie (two-on-one)';
  return defenseReferences(id).flatMap(x=>x.labels).find(label=>normalizeMove(label)===key)??'';
 }
 export function sanitizeFavorites(value){
  const result={};
  for(const id of Object.keys(tactics)){
-  const offense=cleanMove(value?.[id]?.offense), defense=cleanMove(value?.[id]?.defense);
+  let offense=cleanMove(value?.[id]?.offense), defense=cleanMove(value?.[id]?.defense);
+  if(id==='standing'&&isRussianTie(defense)&&(!offense||isRussianTie(offense))){
+   offense=offense||defense;defense='';
+  }
   if(!offense&&!defense)continue;
   result[id]={offense,defense};
   for(const intent of intentions){
@@ -91,18 +97,24 @@ export function sanitizeFavorites(value){
 }
 export function isSavedAGameMove(from,move,favorites){
  const label=normalizeMove(cleanMove(move?.label));
- return !!label&&!!positionFor(from)&&intentions.includes(move?.intent)&&
-  label===normalizeMove(cleanMove(favorites?.[from]?.[move.intent]));
+ return !!label&&!!positionFor(from)&&intentions.includes(move?.intent)&&intentions.some(slot=>{
+  const favorite=cleanMove(favorites?.[from]?.[slot]);
+  return correctMoveIntent(from,favorite,slot)===move.intent&&
+   (label===normalizeMove(favorite)||from==='standing'&&isRussianTie(label)&&isRussianTie(favorite));
+ });
 }
 export function moveOptions(id, favorites){
  const base=positionMoves(id);
  if(!base)return [];
+ const picks=intentions.flatMap(slot=>{
+  const label=cleanMove(favorites?.[id]?.[slot]);
+  if(!label)return [];
+  const intent=correctMoveIntent(id,label,slot),reference=defenseReference(id,favorites?.[id]?.[slot+'Reference']);
+  return [{key:slot+'-favorite',intent,label,favorite:true,...(reference?{reference}:{})}];
+ });
  return intentions.flatMap(intent=>{
-  const standard=base[intent], favorite=cleanMove(favorites?.[id]?.[intent]);
-  if(!favorite)return [{key:intent,intent,label:standard,favorite:false}];
-  const reference=defenseReference(id,favorites?.[id]?.[intent+'Reference']);
-  return [{key:intent+'-favorite',intent,label:favorite,favorite:true,...(reference?{reference}:{})},
-   ...(favorite.toLowerCase()===standard.toLowerCase()?[]:[{key:intent,intent,label:standard,favorite:false}])];
+  const saved=picks.filter(x=>x.intent===intent),standard=base[intent];
+  return [...saved,...(saved.some(x=>normalizeMove(x.label)===normalizeMove(standard))?[]:[{key:intent,intent,label:standard,favorite:false}])];
  });
 }
 export function reactionOptions(id,intent,cues=[]){
@@ -120,7 +132,7 @@ export function responseChoices(from,move,cues=[],opponent=null){
  const own=researchedCounters(from,move.label);
  const reference=!own.length?defenseReference(from,move.reference):'';
  const counters=prioritizeCounters(reference?researchedCounters(from,reference):own,opponent);
- const outcomes=reactionOptions(from,move.intent,cues).map(r=>({...r,id:`position:${r.index}`}));
+ const outcomes=(from==='standing'&&isRussianTie(move.label)?[]:reactionOptions(from,move.intent,cues)).map(r=>({...r,id:`position:${r.index}`}));
  return {successes:successChoices(from,move.label),counters,outcomes,reference};
 }
 export function savedResponse(step){
@@ -129,6 +141,9 @@ export function savedResponse(step){
   return submission&&step.intent==='offense'&&cleanMove(step.label)===submission.label?{id:submission.id,label:'Opponent taps',to:step.from,terminal:true}:null;
  }
  if(step?.responseId?.startsWith?.('success:')){
+  if(step.from==='standing'&&isRussianTie(step.label)&&step.responseId==='success:standing'){
+   return {id:step.responseId,label:'Previous standing result (before Russian tie became its own position).',to:'standing'};
+  }
   if(step.responseId==='success:bottom'&&['bottom','seated'].includes(step.from)&&cleanMove(step.label).toLowerCase()==='lockdown'){
    return {id:step.responseId,label:'You established the half-guard connection.',to:'bottom'};
   }
@@ -154,7 +169,8 @@ export function sanitizeExchanges(start,value){
   if(step?.from!==from||!label||!intentions.includes(step.intent))break;
   const response=savedResponse(step);
   if(!response||!positionFor(response.to))break;
-  const entry=typeof step.responseId==='string'?{from,label,intent:step.intent,responseId:step.responseId}:{from,label,intent:step.intent,reaction:response.index};
+  const intent=correctMoveIntent(from,label,step.intent);
+  const entry=typeof step.responseId==='string'?{from,label,intent,responseId:step.responseId}:{from,label,intent,reaction:response.index};
   if(typeof step.aGame==='boolean')entry.aGame=step.aGame;
   result.push(entry);
   if(response.terminal)break;

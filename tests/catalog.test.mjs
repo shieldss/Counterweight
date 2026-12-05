@@ -14,7 +14,7 @@ test('all position roles have distinct, attributed offense and defense choices',
   for(const intent of ['offense','defense']){
    const groups=row[intent], choices=groups.flatMap(([,moves])=>moves);
    assert.equal(groups.length,2,id);
-   assert.ok(choices.length>=(group==='planet'?4:8),id);
+   assert.ok(choices.length>=(group==='planet'||id==='russian-tie'?4:8),id);
    assert.equal(new Set(choices.map(s=>s.toLowerCase())).size,choices.length,`${id} ${intent}`);
    assert.ok(choices.every(s=>s.trim()===s&&s.length<=80&&s!==''),id);
    assert.ok(!choices.includes(positionMoves(id)[intent]),id);

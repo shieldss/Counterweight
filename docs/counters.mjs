@@ -1,7 +1,9 @@
+import {isRussianTie} from './russian-tie.mjs';
 // Sport rehearsal responses synthesized from the linked positional systems.
 // A rule matches the selected move, not the opponent's physique. Similar
 // names for the same mechanical action can share a documented defense.
 const sources={
+ russian:['Penn Wrestling: Russian tie','https://pennathletics.com/story.aspx?file_date=1-23-2009&filename=5771ab94e4b0028e7235e81c_131492742414115936'],
  planet:['10th Planet technique archive','https://www.10thplanetjj.com/techniques-archive/'],
  fundamentals:['Giles: Guard Foundations','https://submeta.io/@lachlangiles/courses/foundations-ii-guard'],
  wrestling:['Giles & Ilyasov: Wrestling Defense','https://submeta.io/@lachlangiles/courses/wrestling-foundations-ii-defense'],
@@ -41,6 +43,9 @@ const stay=null;
 // Third and fifth fields optionally identify the *achieved* change of major
 // position; if the counter only stalls the action, stay at the current node.
 const rows={
+ russianEntry:['russian','They peel away the wrist grip before you establish the two-on-one.','standing','They pull the controlled elbow back and square up before the tie settles.','standing'],
+ russianSingle:['wrestling','They retract the lead leg but you still have the two-on-one.','russian-tie','They break the arm connection and square up to neutral.','standing'],
+ russianRetain:['wrestling','They turn to face you but you still retain the two-on-one.','russian-tie','They clear the grip and disengage to neutral.','standing'],
  rubberGuard:['planet','They raise their posture before you settle the Rubber Guard position.',stay,'They pull the controlled arm free and square up.',stay],
  rubberRecovery:['closed','They keep your hips from squaring as you try to reset.',stay,'They pull away and make you re-establish your guard connection.',stay],
  truckEntry:['planet','They turn in before you establish the leg control.',stay,'They free the trapped leg before the Truck is settled.',stay],
@@ -159,11 +164,12 @@ const rows={
 
 // Explicit position + move assignments. Related variants can share a researched profile.
 const assignments={
+ "russian-tie":{"russianSingle":["single-leg takedown from russian tie"],"ankle":["ankle pick from russian tie"],"behind":["go-behind to top turtle"],"russianRetain":["retain the two-on-one","re-establish the russian tie"],"square":["maintain a balanced stance","keep inside head position"],"release":["recover standing stance","release and square up","disengage to neutral standing"]},
  "lockdown-bottom":{"lockdown":["shallow lockdown","recover lockdown"],"underhook":["electric double unders"],"rollunder":["plan b sweep"],"dogfight":["come on top from lockdown","come up to dogfight","electric chair sweep"],"shoulderFrames":["keep inside frames"],"guardRecover":["release to regular half guard","return to regular half guard","recover knee-shield half guard"]},
  "rubber-bottom":{"rubberGuard":["establish mission control","mission control","new york","chill dog","invisible collar control","re-establish mission control"],"rubberRecovery":["reset to a familiar guard","recover inside frames","return to closed guard","reset to open guard"]},
  "truck-top":{"truckRetain":["truck leg control","keep the truck","stay balanced through the roll","re-establish truck control"],"backTake":["advance to the back","transition to back control"],"hipPin":["transition to side control"],"release":["reset without forcing control","release to top turtle","reset to top open guard"]},
 
- "standing":{"tie":["angle to a takedown entry","inside tie","reset your stance and distance","inside head position","hand block to regain distance","recover stance after grip break","turn in to face the opponent"],"collar":["collar tie"],"twoOne":["russian tie (two-on-one)"],"underhook":["underhook clinch"],"clinch":["over-under clinch","hip-facing base against a body lock","circle off a body lock"],"rearLock":["rear body lock"],"single":["single-leg entry","single-leg takedown"],"double":["double-leg entry"],"ankle":["ankle pick"],"dragArm":["arm drag to rear body lock"],"snap":["snap-down to front control"],"behind":["go-behind"],"square":["stance and motion"],"whizzerDef":["whizzer against a single leg"],"sprawl":["sprawl to squared stance"],"gripClear":["clear the collar tie and reset"]},
+ "standing":{"tie":["angle to a takedown entry","inside tie","reset your stance and distance","inside head position","hand block to regain distance","recover stance after grip break","turn in to face the opponent"],"collar":["collar tie"],"underhook":["underhook clinch"],"clinch":["over-under clinch","hip-facing base against a body lock","circle off a body lock"],"rearLock":["rear body lock"],"single":["single-leg entry","single-leg takedown"],"double":["double-leg entry"],"ankle":["ankle pick"],"dragArm":["arm drag to rear body lock"],"snap":["snap-down to front control"],"behind":["go-behind"],"square":["stance and motion"],"whizzerDef":["whizzer against a single leg"],"sprawl":["sprawl to squared stance"],"gripClear":["clear the collar tie and reset"]},
  "seated":{"lockdown":["enter lockdown"],"shield":["connect into half guard","seated half guard","knee shield recovery"],"shin":["sit-up guard","shin-to-shin guard","shin-to-shin to single-leg x","recover your inside position","hand-fighting reset","recover seated base","recover feet inside"],"butterfly":["seated butterfly","enter a butterfly sweep","pummel back to butterfly"],"twoOne":["two-on-one seated control"],"single":["sit-up wrestle-up"],"dragArm":["arm drag to back exposure"],"underhook":["enter underhook half guard"],"kneeLine":["inside-foot position"],"elbowKnee":["elbow-knee connection"],"hipPin":["supine open guard"],"shoulderFrames":["head-and-hand frames"],"stand":["technical stand-up to neutral"]},
  "closed-bottom":{"rubberGuard":["enter rubber guard"],"butterfly":["create an angle for a sweep","sit up to butterfly","recover butterfly hooks"],"closed":["high closed guard","shoulder-clamp guard","closed guard posture control","return to seated guard"],"overhook":["overhook closed guard"],"twoOne":["two-on-one closed guard"],"hipbump":["hip-bump angle","hip-bump sweep"],"scissor":["scissor sweep"],"pendulum":["pendulum sweep"],"dragArm":["arm-drag back exposure"],"kguard":["open to k-guard"],"guardRecover":["recover an active guard","recover half guard on the side"],"wrist":["wrist control to retain guard"],"kneeRetention":["knees inside after opening"],"elbowKnee":["elbow-knee connection"],"feetHips":["switch to feet-on-hips guard"],"closedRecover":["re-close guard if space returns"]},
  "closed-top":{"openClosed":["open the guard with balance","kneeling posture","split stance","kneeling guard opening","open to half-guard pass","rebuild posture and base","upright posture reset","centerline elbow position","balanced split stance","recover hand position","reset to balanced kneeling"],"standOpen":["standing guard-open base","stand to open guard","disengage to standing open guard"],"headquarters":["headquarters passing stance","open to headquarters"],"twoOne":["two-on-one wrist control","clear a two-on-one grip and return center"],"slice":["open to knee-cut approach"],"hipbump":["wide base against a hip bump"],"post":["post and square after a sweep attempt"]},
@@ -204,7 +210,7 @@ const lookup=new Map(Object.entries(assignments).map(([pos,groups])=>[
  pos,new Map(Object.entries(groups).flatMap(([key,moves])=>moves.map(move=>[move,key]))),
 ]));
 export function researchedCounters(id,label){
- const key=lookup.get(id)?.get(normalizeMove(label));
+ const key=id==='standing'&&isRussianTie(label)?'russianEntry':lookup.get(id)?.get(normalizeMove(label));
  return key?[0,1].map(index=>resolveCounter(id,`counter:${key}:${index}`)):[];
 }
 export function resolveCounter(from,id){
