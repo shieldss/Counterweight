@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {builtInMoves,followUpOptions,presentMove,sanitizeFollowUps,sanitizeMoveLibrary} from '../docs/move-library.mjs';
+import {builtInMoves,followUpOptions,presentMove,setBuiltInVisibility,sanitizeFollowUps,sanitizeMoveLibrary} from '../docs/move-library.mjs';
 import {currentPosition,sanitizeExchanges,savedResponse} from '../docs/planner.mjs';
 import {makeRecap} from '../docs/recap.mjs';
 const weave=builtInMoves('top').find(x=>x.label==='Weave pass');
@@ -36,4 +36,16 @@ test('archived follow-ups preserve the landing independently of the move library
  assert.equal(currentPosition('top',[step]),'side');
  assert.equal(savedResponse({...step,responseId:'success-followup:bad'}),null);
  assert.equal(makeRecap('top',path,{}).exchanges[0].outcome,'Move successful');
+});
+test('hiding and restoring preserves the name and all three follow-ups',()=>{
+ const library=sanitizeMoveLibrary({overrides:[{position:'top',key:weave.key,label:'My weave',followUps:links}]});
+ const hidden=setBuiltInVisibility(library,'top',weave.key,true);
+ assert.equal(presentMove('top',weave,hidden),null);
+ const backup=sanitizeMoveLibrary(JSON.parse(JSON.stringify(hidden)));
+ const restored=setBuiltInVisibility(backup,'top',weave.key,false);
+ assert.deepEqual(restored,library);
+ assert.equal(presentMove('top',weave,restored).label,'My weave');
+ assert.equal(followUpOptions(presentMove('top',weave,restored),restored).length,3);
+ const empty=sanitizeMoveLibrary(null);
+ assert.deepEqual(setBuiltInVisibility(setBuiltInVisibility(empty,'top',weave.key,true),'top',weave.key,false),empty);
 });
