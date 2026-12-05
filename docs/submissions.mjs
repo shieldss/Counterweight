@@ -1,4 +1,5 @@
 import {legFinishes} from './leg-flows.mjs';
+import {parseSubmissionVideo} from './submission-videos.mjs';
 import {positionFor} from './positions.mjs';
 // No-gi sport outcome labels, not instructions or a competition legality guide.
 // Positional examples: https://submeta.io/@lachlangiles/courses/foundations-v-controls-submissions
@@ -44,7 +45,8 @@ export function sanitizeCustomSubmissions(value){
   if(typeof id!=='string'||!customId.test(id)||ids.has(id)||!positionFor(position)||!label)continue;
   const key=position+':'+labelKey(label);
   if(keys.has(key)||builtIns(position).some(x=>labelKey(x.label)===labelKey(label)))continue;
-  entries.push({id,position,label});ids.add(id);keys.add(key);
+  const video=parseSubmissionVideo(raw?.videoUrl);
+  entries.push(video?{id,position,label,videoUrl:video.url}:{id,position,label});ids.add(id);keys.add(key);
   if(entries.length===100)break;
  }
  return entries;
