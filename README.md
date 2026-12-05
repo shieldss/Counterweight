@@ -40,3 +40,5 @@ For a custom offense or defense favorite, use **Use defenses from** in **Setting
 On launch, **Matchup** shows setup only. Save the matchup to collapse the setup and open the timeline. Expand **Edit matchup** to revise it; the timeline is hidden until you save or cancel. Optional notes and weights do not block setup. The pencil at the bottom left of a timeline exchange opens its position favorites.
 
 The reset icon in the timeline header clears the current starting position’s exchanges, including any submission finish, after confirmation. Matchup setup, favorites, round logs, and timelines for other starting positions remain saved.
+
+A star and **A-game** badge identify a saved position favorite in either timeline. Newly saved exchanges keep that marker even if you later change the favorite.

@@ -88,6 +88,11 @@ export function sanitizeFavorites(value){
  }
  return result;
 }
+export function isSavedAGameMove(from,move,favorites){
+ const label=normalizeMove(cleanMove(move?.label));
+ return !!label&&!!positionFor(from)&&intentions.includes(move?.intent)&&
+  label===normalizeMove(cleanMove(favorites?.[from]?.[move.intent]));
+}
 export function moveOptions(id, favorites){
  const base=positionMoves(id);
  if(!base)return [];
@@ -148,8 +153,9 @@ export function sanitizeExchanges(start,value){
   if(step?.from!==from||!label||!intentions.includes(step.intent))break;
   const response=savedResponse(step);
   if(!response||!positionFor(response.to))break;
-  if(typeof step.responseId==='string')result.push({from,label,intent:step.intent,responseId:step.responseId});
-  else result.push({from,label,intent:step.intent,reaction:response.index});
+  const entry=typeof step.responseId==='string'?{from,label,intent:step.intent,responseId:step.responseId}:{from,label,intent:step.intent,reaction:response.index};
+  if(typeof step.aGame==='boolean')entry.aGame=step.aGame;
+  result.push(entry);
   if(response.terminal)break;
   from=response.to;
  }

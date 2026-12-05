@@ -58,3 +58,17 @@ test('a successful takedown and pass survive reload, advance the plan, and rejec
  assert.equal(currentPosition('standing',[shot,manual]),'north-top');
  assert.deepEqual(sanitizeExchanges('standing',[shot,{...manual,responseId:'success-manual:__proto__'}]),[shot]);
 });
+
+test('A-game identity is specific to position and intent, and an archived marker survives reload',async()=>{
+ const {isSavedAGameMove}=await import('../docs/planner.mjs');
+ const favorites={top:{offense:'Knee-cut pass'}};
+ const favorite={from:'top',label:'Knee‑cut Pass',intent:'offense',responseId:'success:side',aGame:true};
+ assert.ok(isSavedAGameMove('top',favorite,favorites));
+ assert.equal(isSavedAGameMove('open-top',favorite,favorites),false);
+ assert.equal(isSavedAGameMove('top',{...favorite,intent:'defense'},favorites),false);
+ const plain={from:'top',label:'Weave pass',intent:'offense',responseId:'success:side',aGame:false};
+ assert.deepEqual(sanitizeExchanges('top',[favorite]),[favorite]);
+ assert.deepEqual(sanitizeExchanges('top',[plain]),[plain]);
+ const invalid={...favorite,aGame:'yes'};
+ assert.equal(Object.hasOwn(sanitizeExchanges('top',[invalid])[0],'aGame'),false);
+});
