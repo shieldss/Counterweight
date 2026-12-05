@@ -31,3 +31,17 @@ test('single 4:5 layout fits every exchange up to the 30-step limit, in readable
   }
  }
 });
+
+test('poster heading fits the selected submission, including a long custom name',async()=>{
+ const {recapHeading}=await import('../docs/recap.mjs');
+ const ctx={font:'',measureText(s){return {width:Array.from(s).length*Number(this.font.match(/ (\d+)px/)[1])*.68};}};
+ for(const name of ['Kimura','North–south choke','A Very Long Custom Submission Name That Still Deserves To Fit On The Poster','X'.repeat(80),'🦋'.repeat(80)]){
+  for(const hero of [258,320,555]){
+   const {lines,size,y,gap}=recapHeading(ctx,name,515,hero);
+   assert.equal(lines.join('').replace(/\s/g,''),name.replace(/\s/g,''));
+   assert.ok(lines.length<=3&&y+gap*(lines.length-1)<=hero-29);
+   assert.ok(lines.every(x=>ctx.measureText(x).width<=515));
+   assert.ok(size>=10);
+  }
+ }
+});
