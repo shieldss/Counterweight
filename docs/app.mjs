@@ -1,3 +1,4 @@
+import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
 const KEY='counterweight-v1';
@@ -10,10 +11,11 @@ const html=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const checked=(test)=>test?' checked':'';
 const selected=(test)=>test?' selected':'';
 const ids=builds.map(b=>b[0]);
-const views=['matchup','positions','flow','journal','profile'];
+const views=['matchup','positions','flow','journal','settings'];
 if(!Array.isArray(state.entries))state.entries=[];
 if(!Array.isArray(state.selected))state.selected=[];
 state.selected=state.selected.filter(k=>Object.hasOwn(cues,k));
+if(state.view==='profile')state.view='settings';
 if(!views.includes(state.view))state.view='matchup';
 const findBuild=(id)=>builds.find(b=>b[0]===id)?.[1]||'Not sure yet';
 const favorite=()=>String(state.moves||'').split(/[,\n]/).map(x=>x.trim()).filter(Boolean)[0];
@@ -72,12 +74,33 @@ function journal(){
  ${Object.entries(cues).map(([key,c])=>{const s=summarize(state.entries,key);return `<div class="hr"><h3>${c.label}</h3><div class="stats"><div><b>${s.seen}/${s.logged}</b><span class="small muted">Cue seen</span></div><div><b>${s.attempts}</b><span class="small muted">Attempted</span></div><div><b>${s.success}/${s.attempts}</b><span class="small muted">Target outcome</span></div></div></div>`;}).join('')}
  </section><section class="card"><h3>Recent rounds</h3>${state.entries.length?state.entries.slice().reverse().slice(0,25).map(e=>`<div class="hr"><b>${html(e.position?positionLabel(e.position):cues[e.cue]?.label??'Round')}</b> <span class="muted small">${html(new Date(e.at).toLocaleDateString())}</span><p class="small">${html(e.position?positionOutcomes[e.positionResult]:statuses[e.status])}${e.response?' · '+html(e.response):''}${e.outcome?' · '+html(e.outcome):''}</p><p class="muted small">${html(findBuild(e.my))} vs. ${html(findBuild(e.them))} · ${html(weights[e.weight]?.[0]??'Not sure')}</p></div>`).join(''):'<p class="muted space">No rounds yet. Log your next round to start testing your plan.</p>'}</section>`;
 }
-function profile(){
- return `<section class="card"><h2 tabindex="-1">My game</h2><p class="muted space">Personalize your card. Details are stored only in this browser.</p><div class="layout space"><label class="input">Height<input data-input="height" maxlength="28" placeholder="e.g., 5 ft 7 in" value="${html(state.height)}"></label><label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>The first move is surfaced as a reminder on your default Mat Card.</span></label><label class="label-inline space"><input id="useMyGame" type="checkbox"${checked(state.useMyGame)}> Use the seated / lockdown example game on my default card</label></section>
+let registrationPromise, checkingUpdate=false, updateStatus='';
+function showUpdateStatus(message){
+ updateStatus=message;
+ const live=$('#update-status');
+ if(live)live.textContent=message;
+}
+async function updateApp(){
+ if(checkingUpdate)return;
+ checkingUpdate=true;
+ const button=$('[data-action="update-app"]');
+ if(button)button.disabled=true;
+ showUpdateStatus('Checking for updates…');
+ try{
+  await checkForAppUpdate(await registrationPromise,navigator.serviceWorker,showUpdateStatus,()=>location.reload());
+ } finally {
+  checkingUpdate=false;
+  const current=$('[data-action="update-app"]');
+  if(current)current.disabled=false;
+ }
+}
+function settings(){
+ return `<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">Settings</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
+ <section class="card"><h2>My Game</h2><p class="muted space">Personalize your card. Details are stored only in this browser.</p><div class="layout space"><label class="input">Height<input data-input="height" maxlength="28" placeholder="e.g., 5 ft 7 in" value="${html(state.height)}"></label><label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>The first move is surfaced as a reminder on your default Mat Card.</span></label><label class="label-inline space"><input id="useMyGame" type="checkbox"${checked(state.useMyGame)}> Use the seated / lockdown example game on my default card</label></section>
  <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
  <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`;
 }
-function render(){document.querySelectorAll('nav [data-view]').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,profile}[state.view])();}
+function render(){document.querySelectorAll('nav [data-view]').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();}
 function radio(name,value,label,chosen){return `<label class="option"><input type="radio" name="${name}" value="${html(value)}"${checked(chosen===value)}>${html(label)}</label>`;}
 function renderLog(k,status='',response='',outcome=''){
  const c=cues[k];
@@ -125,6 +148,7 @@ document.addEventListener('click',e=>{
  case 'no-cues': update('selected',[]);refreshFocus('[data-action=no-cues]');break;
  case 'apply-weight':{const a=Number(state.myWeight),b=Number(state.theirWeight);if(a<1||a>999||b<1||b>999){notice('Enter both weights from 1 to 999 lb.');return;}update('weight',Math.abs(a-b)<=5?'same':a>b?'heavier':'lighter');refreshFocus('[data-pick=weight]');notice('Applied relative weight. Within 5 lb counts as about the same.');break;}
  case 'log':openLog();break;
+ case 'update-app':void updateApp();break;
  case 'export':{const url=URL.createObjectURL(new Blob([JSON.stringify({format:'counterweight',version,...state},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='counterweight-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}
  case 'import':$('#importfile').click();break;
  }
@@ -166,5 +190,10 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installProm
 window.addEventListener('appinstalled',()=>{$('#install').hidden=true;$('#installhelp').hidden=true;});
 $('#install').onclick=async()=>{if(!installPrompt)return;await installPrompt.prompt();installPrompt=null;$('#install').hidden=true;};
 if(matchMedia('(display-mode: standalone)').matches)$('#installhelp').hidden=true;
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notice('Offline setup failed. Reload online to try again.'));
+if('serviceWorker' in navigator){
+ registrationPromise=navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{
+  notice('Offline setup failed. Reload online to try again.');
+  return null;
+ });
+}
 render();connection();if(!readable)notice('Saved data could not be read. Export or re-import your backup if you have one.');
