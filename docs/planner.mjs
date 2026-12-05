@@ -1,3 +1,4 @@
+import {successChoices} from './success-transitions.mjs';
 import {researchedCounters,resolveCounter} from './counters.mjs';
 import {positionFor} from './positions.mjs';
 
@@ -79,9 +80,14 @@ export function reactionOptions(id,intent,cues=[]){
 export function responseChoices(from,move,cues=[]){
  const counters=researchedCounters(from,move.label);
  const outcomes=reactionOptions(from,move.intent,cues).map(r=>({...r,id:`position:${r.index}`}));
- return {counters,outcomes};
+ return {successes:successChoices(from,move.label),counters,outcomes};
 }
 export function savedResponse(step){
+ if(step?.responseId?.startsWith?.('success:'))return successChoices(step.from,step.label).find(r=>r.id===step.responseId);
+ if(step?.responseId?.startsWith?.('success-manual:')){
+  const to=step.responseId.slice('success-manual:'.length);
+  return positionFor(to)?{label:'Successful landing selected by you',to}:null;
+ }
  if(step?.responseId==='position:stay'&&positionFor(step.from))return {label:'The move is checked and the position stays the same.',to:step.from};
  if(step?.responseId?.startsWith?.('counter:'))return resolveCounter(step.from,step.responseId);
  const outcome=typeof step?.responseId==='string'?step.responseId.match(/^position:(\d)$/):null;

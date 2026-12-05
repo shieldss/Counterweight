@@ -40,3 +40,21 @@ test('saved exchanges follow the picked reaction; invalid imports keep only vali
  assert.equal(sanitizeExchanges('top',Array.from({length:20},()=>sequence).flat()).length,MAX_EXCHANGES);
  assert.deepEqual(sanitizeExchanges('side',sequence),[]);
 });
+
+test('a successful takedown and pass survive reload, advance the plan, and reject foreign destinations',async()=>{
+ const {responseChoices,savedResponse}=await import('../docs/planner.mjs');
+ const shot={from:'standing',label:'Single-leg takedown',intent:'offense',responseId:'success:top'};
+ const shotChoices=responseChoices(shot.from,shot);
+ assert.ok(shotChoices.successes.some(x=>x.to==='open-top'));
+ assert.equal(shotChoices.counters.length,2);
+ assert.equal(savedResponse(shot).to,'top');
+ const pass={from:'top',label:'Weave pass',intent:'offense',responseId:'success:side'};
+ assert.deepEqual(sanitizeTimelines({standing:[shot,pass]}),{standing:[shot,pass]});
+ assert.equal(currentPosition('standing',[shot,pass]),'side');
+ assert.deepEqual(sanitizeExchanges('standing',[{...shot,responseId:'success:mount-bottom'}]),[]);
+ const manual={...pass,label:'My private custom pass',responseId:'success-manual:north-top'};
+ assert.equal(responseChoices(manual.from,manual).successes.length,0);
+ assert.deepEqual(sanitizeExchanges('standing',[shot,manual]),[shot,manual]);
+ assert.equal(currentPosition('standing',[shot,manual]),'north-top');
+ assert.deepEqual(sanitizeExchanges('standing',[shot,{...manual,responseId:'success-manual:__proto__'}]),[shot]);
+});

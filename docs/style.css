@@ -70,3 +70,69 @@
 .response-source{display:inline-block;margin-top:8px;overflow-wrap:anywhere;color:var(--blue)}
 .response-outcomes{margin-top:10px;border-top:1px solid var(--line)}
 .response-outcomes summary{font-size:.79rem;color:var(--muted);line-height:1.4}
+
+/* Matchup setup and the branching exchange board */
+.matchup-setup,.timeline-panel{background:linear-gradient(145deg,#293330 0%,var(--panel) 60%)}
+.matchup-setup .section-head{align-items:center;margin-bottom:16px}
+.matchup-setup .section-head button{white-space:nowrap}
+.matchup-setup .section-head button:disabled{opacity:.55;cursor:default}
+.setup-stage{display:grid;grid-template-columns:27px minmax(0,1fr);gap:10px;padding:13px 0;border-top:1px solid var(--line)}
+.setup-stage:last-child{padding-bottom:0}
+.setup-stage h3{margin-bottom:8px}
+.setup-num{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--dull);color:var(--lime);font-weight:800;font-size:.83rem}
+.setup-player{min-width:0;padding:9px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.setup-player .player{margin-bottom:6px}
+.setup-player .theirs.player{flex-direction:row}
+.setup-player .avatar{width:25px;height:25px}
+.setup-details{margin-top:6px;color:var(--muted);font-size:.83rem}
+.setup-details .input{color:var(--ink)}
+.setup-next{margin-top:10px}
+.timeline-panel{border-top-color:#a8c779}
+.timeline-players{margin-top:0;padding:10px;border:1px solid var(--line);border-radius:12px;background:#171e1e}
+.timeline-caption{margin-bottom:12px;color:var(--muted)}
+.timeline-track{position:relative;padding-inline-start:15px}
+.timeline-track::before{content:"";position:absolute;inset:12px auto 19px 0;width:2px;border-radius:2px;background:linear-gradient(var(--lime),#729da7 85%,transparent)}
+.timeline-turn{border:1px solid var(--line);border-radius:13px;background:#1b2322;padding:12px;margin-bottom:10px}
+.timeline-turn::before{content:"";position:absolute;left:-20px;top:19px;width:9px;height:9px;border-radius:50%;background:#9db8bc;border:2px solid var(--base)}
+.current-turn{border-color:#77895c;margin-bottom:0;box-shadow:inset 0 1px #dceaa02c}
+.current-turn::before{background:var(--lime)}
+.turn-meta{margin-bottom:10px;font-size:.94rem;font-weight:750;color:var(--ink)}
+.turn-meta b{flex:none}
+.turn-meta .eyebrow{display:block;font-size:.64rem;letter-spacing:.1em}
+.turn-to{padding:7px 9px;border-radius:8px;background:#263530}
+.turn-to span{margin-inline-end:5px;color:var(--lime)}
+.turn-to strong{color:var(--ink)}
+.move-bubble.won{border-top-color:#94dcb1;background:#23372f}
+.move-bubble.won .eyebrow{color:#b2efca}
+.success-branch{display:grid;gap:5px;margin-top:10px;padding:9px;border:1px solid #5a836d;border-radius:10px;background:#253b30}
+.success-branch h4,.counter-heading{font-size:.86rem;margin:0}
+.success-branch h4{color:#b2efca}
+.success-branch .turn-options{margin-top:1px}
+.success-button{background:#162922;border-color:#587c68;color:#d7f6e1}
+.success-button:disabled{opacity:.58;cursor:default}
+.counter-heading{margin-top:13px;color:var(--blue)}
+.move-library{border-top:1px solid var(--line);margin-top:10px}
+.move-library summary{font-size:.84rem;color:var(--lime)}
+#timeline-heading,#turn-heading,#reaction-heading{scroll-margin-top:14px}
+@media(max-width:560px){
+ .current-lanes{grid-template-columns:1fr}
+ .exchange-lanes .eyebrow{letter-spacing:.06em;font-size:.66rem}
+ .exchange-lanes b{font-size:.84rem}
+}
+@media(max-width:365px){
+ .setup-stage{grid-template-columns:22px minmax(0,1fr);gap:6px}
+ .setup-num{width:22px;height:22px}
+ .setup-builds{gap:5px}
+ .setup-player{padding:6px}
+ .setup-player .player{font-size:.79rem;gap:4px}
+ .setup-player .avatar{width:19px;height:19px}
+ .matchup-setup .section-head button{font-size:.79rem;padding-inline:6px}
+ .timeline-turn{padding:8px}
+}
+.setup-player{display:block}
+@media(max-width:450px){
+ .setup-builds{grid-template-columns:1fr}
+ .setup-player{display:grid;grid-template-columns:87px minmax(0,1fr);gap:6px;align-items:center;padding:6px}
+ .setup-player .player{margin:0;font-size:.8rem;gap:4px}
+ .setup-player .avatar{width:20px;height:20px}
+}

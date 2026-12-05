@@ -67,29 +67,37 @@ const planStart=()=>state.view==='flow'?flowStart:state.position;
 const planSteps=()=>state.timelines[planStart()]??[];
 const avatar=(side,label)=>`<span class="player ${side}"><svg class="avatar" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 6.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM7 25a9 7 0 0 1 18 0v1H7Z"/></svg><span>${label}</span></span>`;
 function exchange(step,index){
- const reaction=savedResponse(step);
- return `<li class="timeline-turn"><p class="turn-meta"><b>${index+1}</b> ${html(positionLabel(step.from))}</p>
- <div class="lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${step.intent}</span><b>${html(step.label)}</b></div><div class="move-bubble theirs"><span class="eyebrow">Opponent</span><b>${html(reaction.label)}</b></div></div><p class="turn-to small">→ ${html(positionLabel(reaction.to))}</p></li>`;
+ const reaction=savedResponse(step), won=step.responseId?.startsWith('success');
+ return `<li class="timeline-turn archived-turn"><div class="turn-meta"><b>${index+1}</b> <span>${html(positionLabel(step.from))}</span></div>
+ <div class="lanes exchange-lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${step.intent}</span><b>${html(step.label)}</b></div><div class="move-bubble ${won?'won':'theirs'}"><span class="eyebrow">${won?'✓ Move worked':step.responseId?.startsWith('counter:')?'Opponent counter':'Outcome'}</span><b>${html(reaction.label)}</b></div></div><p class="turn-to small"><span aria-hidden="true">↓</span> ${reaction.to===step.from?'Stays at':'Next:'} <strong>${html(positionLabel(reaction.to))}</strong></p></li>`;
+}
+function libraryMoves(id){
+ return intentions.flatMap(intent=>(positionCatalog[id]?.[intent]??[]).map(([group,moves])=>({intent,group,moves})));
 }
 function timeline(w=null){
  const start=planStart(), steps=planSteps(), current=currentPosition(start,steps);
  const pending=draft?.start===start&&draft.from===current?draft:null;
  const responses=pending?responseChoices(current,pending,state.selected):null;
- const responseButton=r=>`<button type="button" class="turn-button" data-plan-reaction="${html(r.id)}">${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
+ const responseButton=(r,success=false)=>`<button type="button" class="turn-button ${success?'success-button':''}" data-plan-reaction="${html(r.id)}">${html(r.label)}<small>→ ${r.to===current?'Stay at '+html(positionLabel(current)):html(positionLabel(r.to))}</small></button>`;
  const research=responses?.counters[0]?.source;
  const options=moveOptions(current,state.aGame);
  return `<section class="card timeline-panel"><div class="section-head"><div><span class="eyebrow">PLAN THE EXCHANGE</span><h2 id="timeline-heading" tabindex="-1">${state.view==='flow'?'Your positional A-game':'Matchup timeline'}</h2></div>${pending||steps.length?'<button class="soft" data-action="timeline-undo">Undo</button>':''}</div>
- <p class="muted small">Choose a move, then pick a possible reaction to rehearse. These are branches to plan for, not predictions. Completed exchanges save on this device.</p>
- ${w?`<p class="small muted"><b>${html(w[0])}:</b> ${html(w[1])}</p>`:''}
  <div class="lanes timeline-players"><div>${avatar('mine','You')}${w?`<span class="build-label">${html(findBuild(state.my))}</span>`:''}</div><div>${avatar('theirs','Opponent')}${w?`<span class="build-label">${html(findBuild(state.them))}</span>`:''}</div></div>
+ <p class="timeline-caption small">${steps.length?`${steps.length} ${steps.length===1?'exchange':'exchanges'} saved on this device`:'Pick a move and plan what happens next.'}</p>
+ <div class="timeline-track">
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
- <div class="timeline-turn current-turn"><p id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b> ${html(positionLabel(current))}</p>
+ <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Undo a step to revise it.</p>':
- `<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your options</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}${move.favorite?' · favorite':''}</small>${html(move.label)}</button>`).join('')}</div></div>
- <div class="move-bubble theirs"><h3 id="reaction-heading" tabindex="-1">Possible counters</h3>${responses?
- `${research?`<p class="small muted">Against ${html(pending.label)}</p><div class="turn-options">${responses.counters.map(responseButton).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move. Pick where the exchange ends below.</p>'}
- <details class="response-outcomes"${research?'':' open'}><summary>${research?'Other position outcomes':'Choose the outcome'}</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(responseButton).join('')}</div></details>`:'<p class="small muted">Pick your move to reveal possible reactions.</p>'}</div></div>`}
- <button type="button" class="subtle space" data-edit-plan="${current}">Edit favorites for this position</button></div></section>`;
+ `<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your move</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}${move.favorite?' · favorite':''}</small>${html(move.label)}</button>`).join('')}</div>
+ <details class="move-library"${pending?.key==='library'?' open':''}><summary>Browse position moves</summary><label class="input">Choose a move<select data-library-move><option value="">Choose…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label></details></div>
+ <div class="move-bubble theirs outcomes-lane"><h3 id="reaction-heading" tabindex="-1">${responses?'What happens next?':'Plan the response'}</h3>${responses?
+ `<p class="small muted">After <strong>${html(pending.label)}</strong></p>
+ <div class="success-branch"><h4>✓ Move successful</h4>
+ ${responses.successes.length?`<div class="turn-options">${responses.successes.map(r=>responseButton(r,true)).join('')}</div>`:''}
+ ${!responses.successes.length?`<label class="input">Choose where you landed<select data-success-landing><option value="">Choose a position…</option>${positionOptions('')}</select></label><button class="turn-button success-button" type="button" data-action="confirm-landing" disabled>Record successful landing</button>`:''}</div>
+ ${research?`<h4 class="counter-heading">Opponent counters</h4><div class="turn-options">${responses.counters.map(r=>responseButton(r)).join('')}</div><a class="small response-source" href="${html(research[1])}" target="_blank" rel="noopener noreferrer">${html(research[0])}</a>`:'<p class="small muted">No researched counters for this custom move.</p>'}
+ <details class="response-outcomes"><summary>Other position outcomes</summary><div class="turn-options">${responseButton({id:'position:stay',label:'Stay in the current position',to:current})}${responses.outcomes.map(r=>responseButton(r)).join('')}</div></details>`:'<p class="small muted">Choose your move to see successful landings and possible counters.</p>'}</div></div>`}
+ <button type="button" class="subtle space" data-edit-plan="${current}">Edit favorites for this position</button></div></div></section>`;
 }
 function storeTimeline(start,steps){
  let latest=state.timelines;
@@ -145,10 +153,12 @@ function matchup(){
  const m=match(state.my,state.them), w=weights[state.weight]??weights.unknown;
  const p=positionFor(state.position);
  const fallback={seated:'Start with a familiar seated entry and see how they react.',top:'Keep a familiar top-half pass; settle before looking for the next control.',bottom:'Retain a usable bottom guard before forcing a sweep.',side:'Settle side control, then choose a transition that is actually open.'}[state.start]??'Start with a familiar entry.';
- return `<section class="card"><div class="section-head"><h2 tabindex="-1">Set the matchup</h2><button class="soft" data-action="swap" ${state.my===state.them&&state.weight==='unknown'&&!state.myWeight&&!state.theirWeight?'disabled':''}>⇄ Swap sides</button></div>
- <div class="layout setup">${field('My build','my',buildOptions(state.my))}${field('Opponent’s build','them',buildOptions(state.them))}</div>
- <div class="layout setup position-setup space">${field('Relative weight','weight',options(weights,state.weight))}${field('Starting position','position',positionOptions(p.id))}</div>${weightText()}
- <details class="space"><summary>Optional weights and opponent notes</summary><div class="layout"><label class="input">My weight (lb)<input data-input="myWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label><label class="input">Their weight (lb)<input data-input="theirWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(state.theirWeight)}"></label></div><label class="input space">Observed attributes<input data-input="opponentStyle" maxlength="120" placeholder="e.g., flexible hips, strong frames" value="${html(state.opponentStyle)}"></label><button type="button" class="soft space" data-action="apply-weight">Use entered weights</button></details>
+ const step=(num,title,body)=>`<div class="setup-stage"><span class="setup-num" aria-hidden="true">${num}</span><div><h3>${title}</h3>${body}</div></div>`;
+ return `<section class="card matchup-setup"><div class="section-head"><div><span class="eyebrow">MATCHUP BUILDER</span><h2 tabindex="-1">Set the matchup</h2></div><button class="subtle" data-action="swap" ${state.my===state.them&&state.weight==='unknown'&&!state.myWeight&&!state.theirWeight?'disabled':''}>⇄ Swap sides</button></div>
+ ${step(1,'Who’s on the mat?',`<div class="layout setup-builds"><label class="setup-player mine">${avatar('mine','You')}<span class="input"><select aria-label="Your build" data-pick="my">${buildOptions(state.my)}</select></span></label><label class="setup-player theirs">${avatar('theirs','Opponent')}<span class="input"><select aria-label="Their build" data-pick="them">${buildOptions(state.them)}</select></span></label></div>`)}
+ ${step(2,'What’s the size difference?',`${field('Relative weight','weight',options(weights,state.weight))}${weightText()}
+ <details id="matchup-details" class="setup-details"><summary>Optional · Exact weights and opponent notes</summary><div class="layout"><label class="input">My weight (lb)<input data-input="myWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label><label class="input">Their weight (lb)<input data-input="theirWeight" type="number" inputmode="decimal" min="1" max="999" step=".1" value="${html(state.theirWeight)}"></label></div><button type="button" class="soft space" data-action="apply-weight">Use entered weights</button><label class="input space">Observed attributes<input data-input="opponentStyle" maxlength="120" placeholder="e.g., flexible hips, strong frames" value="${html(state.opponentStyle)}"></label></details>`)}
+ ${step(3,'Where do you start?',`${field('Starting position','position',positionOptions(p.id))}<button type="button" class="primary setup-next" data-action="jump-timeline">Go to timeline ↓</button>`)}
  </section>
  ${timeline(w)}
  ${positionPlan(p)}
@@ -212,7 +222,7 @@ function settings(){
  <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
  <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`;
 }
-function render(){document.querySelectorAll('nav [data-view]').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();}
+function render(){const wasOpen=$('#matchup-details')?.open;document.querySelectorAll('nav [data-view]').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,positions:positionLibrary,flow,journal,settings}[state.view])();if(wasOpen&&$('#matchup-details'))$('#matchup-details').open=true;}
 function radio(name,value,label,chosen){return `<label class="option"><input type="radio" name="${name}" value="${html(value)}"${checked(chosen===value)}>${html(label)}</label>`;}
 function renderLog(k,status='',response='',outcome=''){
  const c=cues[k];
@@ -257,25 +267,28 @@ $('#logclose').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>focusReturn?.focus());
 function update(key,value){state[key]=value;persist({[key]:value});}
 function refreshFocus(selector){render();content.querySelector(selector)?.focus({preventScroll:true});}
+function commitReaction(chosen){
+ const start=planStart(), steps=planSteps();
+ if(draft?.start!==start||steps.length>=MAX_EXCHANGES||draft.from!==currentPosition(start,steps))return;
+ const choices=responseChoices(draft.from,draft,state.selected);
+ const step={from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen};
+ const manual=chosen.startsWith('success-manual:')&&!choices.successes.length&&savedResponse(step);
+ const valid=chosen==='position:stay'||manual||[...choices.successes,...choices.counters,...choices.outcomes].some(x=>x.id===chosen);
+ if(valid&&storeTimeline(start,[...steps,step])){draft=null;render();$('#turn-heading')?.focus();}
+}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup'||state.view==='positions')flowStart=state.position;}if(b.dataset.view==='positions'&&state.view!=='positions'){positionNode=state.position;positionTrail=[];}goto(b.dataset.view);return;}
  if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;goto('settings',false);$('#editor-heading')?.focus();return;}
  if(b.dataset.planMove&&planSteps().length<MAX_EXCHANGES){const start=planStart(),from=currentPosition(start,planSteps()),move=moveOptions(from,state.aGame).find(x=>x.key===b.dataset.planMove);if(move){draft={...move,start,from};render();$('#reaction-heading')?.focus();}return;}
- if(b.dataset.planReaction!==undefined&&draft?.start===planStart()&&planSteps().length<MAX_EXCHANGES){
-  const choices=responseChoices(draft.from,draft,state.selected);
-  const chosen=b.dataset.planReaction;
-  const valid=chosen==='position:stay'||[...choices.counters,...choices.outcomes].some(x=>x.id===chosen);
-  if(valid&&draft.from===currentPosition(planStart(),planSteps())&&storeTimeline(planStart(),[...planSteps(),{from:draft.from,label:draft.label,intent:draft.intent,responseId:chosen}])){
-   draft=null;render();$('#turn-heading')?.focus();
-  }
-  return;
- }
+ if(b.dataset.planReaction!==undefined){commitReaction(b.dataset.planReaction);return;}
  if(b.dataset.positionLog){openPositionLog(b.dataset.positionLog);return;}
  if(b.dataset.positionRoute){positionTrail.push(positionNode);positionNode=b.dataset.positionRoute;render();$('#position-title')?.focus();return;}
  if(b.dataset.node){chosenNode=b.dataset.node;render();$('#node-title')?.focus();return;}
  if(b.dataset.cue){const k=b.dataset.cue;update('selected',state.selected.includes(k)?state.selected.filter(x=>x!==k):[...state.selected,k]);refreshFocus('[data-cue="'+k+'"]');return;}
  switch(b.dataset.action){
+ case 'jump-timeline':$('#timeline-heading')?.focus();break;
+ case 'confirm-landing':{const to=$('[data-success-landing]')?.value;if(positionFor(to))commitReaction('success-manual:'+to);break;}
  case 'jump-agame':$('#editor-heading')?.focus();break;
  case 'editor-flow':{
   if($('#agame-form')?.dataset.dirty==='true'){
@@ -309,6 +322,14 @@ document.addEventListener('click',e=>{
 });
 content.addEventListener('change',async e=>{
  const t=e.target, k=t.dataset.pick;
+ if(t.matches('[data-success-landing]')){const b=$('[data-action="confirm-landing"]');if(b)b.disabled=!positionFor(t.value);return;}
+ if(t.matches('[data-library-move]')){
+  const start=planStart(),from=currentPosition(start,planSteps());
+  const group=libraryMoves(from).find(({intent,moves})=>moves.some(label=>t.value===intent+':'+label));
+  if(group){draft={key:'library',label:t.value.slice(group.intent.length+1),intent:group.intent,start,from};render();$('#reaction-heading')?.focus();}
+  else if(draft?.key==='library'){draft=null;render();$('[data-library-move]')?.focus();}
+  return;
+ }
  if(t.dataset.heightPart){
   const old=heightParts(state.height), part=t.dataset.heightPart;
   if(part!=='feet'&&part!=='inches')return;
