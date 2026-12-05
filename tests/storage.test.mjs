@@ -57,3 +57,21 @@ test('backup reads the latest saved setup and rounds, not a stale tab',()=>{
  assert.deepEqual(second.backup,{format:'counterweight',version:'1.5.1',height:'5 ft 7 in',aGame:{top:{offense:'Backstep pass'}},timelines:{top:[{responseId:'counter:backstep:0'}]},moves:'Old move list',view:'settings',entries:[round('current')]});
  assert.equal(second.unreadable,false);
 });
+
+test('full backup keeps custom data, position assignments and catalog in separate sections',()=>{
+ const storage=mockStorage(), defaults={position:'seated',aGame:{},moveLibrary:null,customSubmissions:[],submissionAGame:{},timelines:{},appearance:null};
+ const customId='d10886c5-20a7-431d-97ba-c07b34eede3e';
+ const latest={
+  position:'top',aGame:{top:{stars:[{label:'Practice move',intent:'offense'}]}},
+  moveLibrary:{custom:[{id:customId,label:'Practice move',position:'top',intent:'offense',followUps:[{kind:'position',position:'side'}]}],overrides:[{position:'top',key:'offense:weave pass',label:'My weave',hidden:true}]},
+  customSubmissions:[{id:customId,label:'Practice finish',position:'side'}],
+  submissionAGame:{side:['custom-submission:'+customId]},timelines:{top:[{from:'top',label:'Practice move',responseId:'success-followup:side'}]},
+  appearance:{style:'glass',mode:'dark'},
+ };
+ const catalog={positions:[{id:'top',title:'Half guard',moves:[{key:'offense:weave pass'}]}]};
+ writeSetup(storage,{...latest,catalog:{positions:[{id:'not-a-built-in'}]}});
+ const drill={id:'drill',at:'2026-12-03',position:'side',positionResult:'goal',start:'top'};
+ appendRounds(storage,[drill],()=> 'drill');
+ const {backup}=backupSnapshot(storage,defaults,'1.23.2','settings',catalog);
+ assert.deepEqual(JSON.parse(JSON.stringify(backup)),{format:'counterweight',version:'1.23.2',...latest,view:'settings',entries:[drill],catalog});
+});

@@ -664,7 +664,7 @@ const settingsLinks=[
  ['moves','Moves','Add custom moves or customize the built-in library','M4 6h16M4 12h16M4 18h9m4 0h4m-2-2v4'],
  ['submissions','Submissions','Add custom finishes and star your A-game submissions','M12 3v4m0 10v4M3 12h4m10 0h4m-3-1a6 6 0 1 1-12 2 6 6 0 0 1 12-2Zm-6 1h.01'],
  ['appearance','Appearance','Themes, light and dark mode, and colors','M12 3a9 9 0 1 0 0 18h1a1.5 1.5 0 0 0 1-2.6 1.5 1.5 0 0 1 1-2.4h1a5 5 0 0 0 5-5c0-4.4-4-8-9-8ZM7 12h.01M9 7h.01M14 7h.01M17 10h.01'],
- ['backup','Backups & data','Export or restore your plans and round log','M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'],
+ ['backup','Backups & data','Export or restore all your saved data','M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'],
  ['about','About & updates','App version '+version+', updates and sources','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-1v5m0-8h.01'],
 ];
 const sectionIcon=path=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -679,7 +679,7 @@ function settings(){
   moves:moveManager,
   submissions:submissionSettings,
   appearance:appearanceCard,
-  backup:()=>`<section class="card"><h2 tabindex="-1">Backups &amp; data</h2><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>`,
+  backup:()=>`<section class="card"><h2 tabindex="-1">Backups &amp; data</h2><p class="muted space">Export your full backup: custom moves and follow-ups, submissions, A-game stars, position timelines, round logs, and your profile and settings. The file also includes a built-in catalog for reference. Keep it private. Import restores saved data and skips duplicate rounds.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>`,
   about:()=>`<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">About &amp; updates</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
  <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`,
  };
@@ -938,10 +938,15 @@ document.addEventListener('click',e=>{
  case 'update-app':void updateApp();break;
  case 'export':{
   try{
-   const {backup,unreadable}=backupSnapshot(localStorage,defaults,version,state.view);
+   const catalog={
+    positionGroups,
+    positions:positions.map(p=>({...p,moves:builtInMoves(p.id),submissions:submissionOptions(p.id)})),
+   };
+   const {backup,unreadable}=backupSnapshot(localStorage,defaults,version,state.view,catalog);
    const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
    const a=document.createElement('a');a.href=url;a.download='counterweight-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    if(unreadable)notice('Some saved rounds could not be read. Keep your older backup too.');
+   else notice('Full JSON backup downloaded.');
   }catch{notice('Could not read your saved settings. No backup was exported.');}
   break;
  }
@@ -1026,14 +1031,15 @@ content.addEventListener('change',async e=>{
  if(t.id==='importfile'){
   const f=t.files?.[0];if(!f)return;
   try{
-   if(f.size>5*1024*1024)throw Error();
+   if(f.size>16*1024*1024){notice('This backup exceeds the 16 MB import limit.');return;}
    const data=JSON.parse(await f.text());if(data?.format!=='counterweight'||!Array.isArray(data.entries))throw Error();
+   // Catalog definitions are reference data only. Import never replaces the app catalog.
    if(!refreshRounds())return;
    const next={}, imported=[];const known=new Set(state.entries.map(x=>x.id));
    for(const x of data.entries){
     if(!x||typeof x.id!=='string'||x.id.length>120||known.has(x.id)||!Number.isFinite(Date.parse(x.at)))continue;
     if(positionFor(x.position)&&Object.hasOwn(positionOutcomes,x.positionResult)){
-     imported.push({id:x.id,at:x.at,position:x.position,positionResult:x.positionResult,my:ids.includes(x.my)?x.my:'',them:ids.includes(x.them)?x.them:'',weight:Object.hasOwn(weights,x.weight)?x.weight:'unknown',version:typeof x.version==='string'?x.version.slice(0,20):'unknown'});known.add(x.id);continue;
+     imported.push({id:x.id,at:x.at,position:x.position,positionResult:x.positionResult,...(Object.hasOwn(starts,x.start)?{start:x.start}:{}),my:ids.includes(x.my)?x.my:'',them:ids.includes(x.them)?x.them:'',weight:Object.hasOwn(weights,x.weight)?x.weight:'unknown',version:typeof x.version==='string'?x.version.slice(0,20):'unknown'});known.add(x.id);continue;
     }
     if(!Object.hasOwn(cues,x.cue)||!Object.hasOwn(statuses,x.status))continue;
     const c=cues[x.cue];if(x.status==='tried'&&(!c.responses.includes(x.response)||!c.outcomes.includes(x.outcome)))continue;
