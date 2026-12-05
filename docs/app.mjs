@@ -95,6 +95,12 @@ function storeTimeline(start,steps){
  state.timelines=timelines;
  return true;
 }
+function pickIcon(intent){
+ const path=intent==='offense'?'M4 12h14m-6-6 6 6-6 6':'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z';
+ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+}
+const editorStep=(n,title,body)=>`<div class="editor-step"><span class="step-number" aria-hidden="true">${n}</span><div><h3>${title}</h3><p class="small muted">${body}</p></div></div>`;
+let savedEditorPosition='';
 function favoriteSelect(intent,id){
  const saved=state.aGame[id]?.[intent]??'';
  const suggested=positionMoves(id)[intent];
@@ -109,13 +115,26 @@ function favoriteSelect(intent,id){
  })]);
  const custom=!!saved&&!seen.has(saved);
  const markup=grouped.filter(([,entries])=>entries.length).map(([name,entries])=>`<optgroup label="${html(name)}">${entries.map(x=>`<option value="move:${html(x)}"${selected(saved===x)}>${html(x)}</option>`).join('')}</optgroup>`).join('');
- return `<div><label class="input">Favorite ${intent} move<select name="${intent}" data-favorite-select><option value="">Use suggested move</option>${markup}<option value="__custom"${selected(custom)}>Enter a custom move…</option></select></label><label class="input space" ${custom?'':'hidden'}>Custom ${intent} move<input name="${intent}Custom" maxlength="80" value="${custom?html(saved):''}" ${custom?'required':'disabled'}></label></div>`;
+ const isOffense=intent==='offense';
+ return `<section class="editor-move ${intent}"><div class="editor-move-heading"><span class="move-symbol">${pickIcon(intent)}</span><div><h4>${isOffense?'Offense':'Defense'}</h4><p class="small muted">${isOffense?'How you want to advance.':'How you want to stay safe or recover.'}</p></div></div>
+ <label class="input">Favorite ${intent} move<select name="${intent}" data-favorite-select><option value="">Use suggested move</option>${markup}<option value="__custom"${selected(custom)}>Enter a custom move…</option></select></label><label class="input space" ${custom?'':'hidden'}>Custom ${intent} move<input name="${intent}Custom" maxlength="80" value="${custom?html(saved):''}" ${custom?'required':'disabled'}></label>
+ <div class="editor-preview"><span class="eyebrow" data-preview-kind="${intent}">${saved?'Favorite':'Suggested'}</span><b data-preview-value="${intent}">${html(saved||suggested)}</b></div></section>`;
 }
 function aGameEditor(){
  const refs=(positionCatalog[editorPosition]?.refs??[]).map(id=>catalogSources[id]);
- return `<section class="card" id="agame-editor"><h2 id="editor-heading" tabindex="-1">My A-game</h2><p class="muted space">Save separate offense and defense favorites for each starting position and side. Your favorites show up in A-game flow and Matchup. Pick from ${catalogChoiceCount} options across the library or enter your own.</p>
- <div class="space">${field('Position to edit','editorPosition',positionOptions(editorPosition))}</div><form id="agame-form" class="space"><div class="layout favorite-fields">${intentions.map(x=>favoriteSelect(x,editorPosition)).join('')}</div><div class="actions"><button class="primary" type="submit">Save position favorites</button></div></form>
- <p class="small muted">${Object.keys(state.aGame).length} of ${positions.length} position slots customized.</p><details class="space"><summary>References for ${html(positionLabel(editorPosition))}</summary><p class="muted small">Sources cover the positional families and terminology. The menu groups are rehearsal options, not rankings or ruleset advice.</p><ul class="detail-list">${refs.map(([name,url])=>`<li><a href="${html(url)}" target="_blank" rel="noopener noreferrer">${html(name)}</a></li>`).join('')}</ul></details></section>`;
+ const p=positionFor(editorPosition), customized=Object.keys(state.aGame).length;
+ return `<section class="card agame-editor" id="agame-editor">
+ <header class="editor-intro"><div><span class="eyebrow">PERSONAL PLAYBOOK</span><h2 id="editor-heading" tabindex="-1">My A-game</h2><p class="muted">Build a go-to plan for each position.</p></div><div class="editor-progress"><p><b>${customized} / ${positions.length}</b> customized</p><progress value="${customized}" max="${positions.length}" aria-label="Positions customized"></progress></div></header>
+ <div class="editor-body">
+ <section class="editor-block">${editorStep('01','Start with a position','Pick the position and the side you’re playing.')}
+ <div class="editor-position">${field('Position to edit','editorPosition',positionOptions(editorPosition))}<p class="editor-context"><span>${html(p.perspective)}</span><b>${html(p.title)}</b></p></div></section>
+ <form id="agame-form" class="editor-block">${editorStep('02','Choose your moves','Pick from the library, use a suggestion, or add your own.')}
+ <div class="layout favorite-fields">${intentions.map(x=>favoriteSelect(x,editorPosition)).join('')}</div>
+ <div class="editor-finish">${editorStep('03','Save and rehearse','Your saved moves appear in A-game flow and Matchup.')}
+ <div class="editor-actions"><button class="primary" type="submit">Save position favorites</button><button class="soft" type="button" data-action="editor-flow">Open this position in A-game flow</button></div>
+ <p id="editor-status" class="small muted" role="status">${savedEditorPosition===editorPosition?'Favorites saved for this position.':state.aGame[editorPosition]?'Showing your saved choices.':'No favorites saved for this position yet.'}</p></div></form>
+ <details class="editor-references"><summary>References for ${html(positionLabel(editorPosition))}</summary><p class="muted small">${catalogChoiceCount} options across the library. Sources cover the positional families and terminology, not rankings or ruleset advice.</p><ul class="detail-list">${refs.map(([name,url])=>`<li><a href="${html(url)}" target="_blank" rel="noopener noreferrer">${html(name)}</a></li>`).join('')}</ul></details>
+ </div></section>`;
 }
 
 function matchup(){
@@ -183,7 +202,7 @@ function heightFields(){
  return `<fieldset class="height-fields"><legend>Height</legend><div class="layout">${pick('feet',heightFeet,feet,'ft')}${pick('inches',heightInches,inches,'in')}</div><p class="small muted" id="height-save" role="status">Saves automatically.</p></fieldset>`;
 }
 function settings(){
- return `<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">Settings</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
+ return `<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">Settings</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button><button class="subtle" type="button" data-action="jump-agame">Go to My A-game ↓</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
  <section class="card"><h2>My Game</h2><p class="muted space">Personalize your card. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>The first move is surfaced as a reminder on your default Mat Card.</span></label><label class="label-inline space"><input id="useMyGame" type="checkbox"${checked(state.useMyGame)}> Use the seated / lockdown example game on my default card</label></section>
  ${aGameEditor()}
  <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
@@ -251,6 +270,15 @@ document.addEventListener('click',e=>{
  if(b.dataset.node){chosenNode=b.dataset.node;render();$('#node-title')?.focus();return;}
  if(b.dataset.cue){const k=b.dataset.cue;update('selected',state.selected.includes(k)?state.selected.filter(x=>x!==k):[...state.selected,k]);refreshFocus('[data-cue="'+k+'"]');return;}
  switch(b.dataset.action){
+ case 'jump-agame':$('#editor-heading')?.focus();break;
+ case 'editor-flow':{
+  if($('#agame-form')?.dataset.dirty==='true'){
+   $('#editor-status').textContent='Save your changes before opening the flow.';
+   $('#agame-form').querySelector('[type=submit]')?.focus();
+   break;
+  }
+  flowStart=editorPosition;draft=null;goto('flow',false);$('#timeline-heading')?.focus();break;
+ }
  case 'timeline-undo':{
   if(draft?.start===planStart())draft=null;else if(!storeTimeline(planStart(),planSteps().slice(0,-1)))break;
   render();$('#turn-heading')?.focus();break;
@@ -289,11 +317,11 @@ content.addEventListener('change',async e=>{
  if(t.matches('[data-favorite-select]')){
   const input=t.form.elements[t.name+'Custom'],custom=t.value==='__custom';
   input.closest('label').hidden=!custom;input.disabled=!custom;input.required=custom;
-  if(custom)input.focus();return;
+  previewFavorite(t.form,t.name);if(custom)input.focus();return;
  }
  if(k==='editorPosition'||k==='flowStart'){
   if(!positionFor(t.value))return;
-  if(k==='editorPosition')editorPosition=t.value;else {flowStart=t.value;draft=null;}
+  if(k==='editorPosition'){editorPosition=t.value;savedEditorPosition='';}else {flowStart=t.value;draft=null;}
   refreshFocus('[data-pick="'+k+'"]');return;
  }
  if(k){if(k==='position'){draft=null;positionTrail=[];pickPosition(t.value);positionNode=state.position;}else update(k,t.value);refreshFocus('[data-pick="'+k+'"]');return;}
@@ -346,9 +374,23 @@ content.addEventListener('submit',e=>{
  try{const saved=readSetup(localStorage,SETUP_KEY);if(Object.hasOwn(saved,'aGame'))latest=sanitizeFavorites(saved.aGame);}catch{}
  const aGame=sanitizeFavorites({...latest,[editorPosition]:patch});
  if(!persist({aGame}))return;
- state.aGame=aGame;draft=null;render();$('#editor-heading')?.focus({preventScroll:true});notice('Position favorites saved.');
+ state.aGame=aGame;draft=null;savedEditorPosition=editorPosition;render();$('#editor-status')?.scrollIntoView({block:'nearest'});$('#agame-form [type=submit]')?.focus({preventScroll:true});
 });
-content.addEventListener('input',e=>{const t=e.target;if(t.dataset.input)update(t.dataset.input,t.value);});
+function previewFavorite(form,intent){
+ const option=form.elements[intent].value;
+ const custom=option==='__custom';
+ const value=custom?cleanMove(form.elements[intent+'Custom'].value):option.slice(5);
+ form.querySelector('[data-preview-kind="'+intent+'"]').textContent=option?'Your pick':'Suggested';
+ form.querySelector('[data-preview-value="'+intent+'"]').textContent=value||(custom?'Enter a move name':positionMoves(editorPosition)[intent]);
+ form.dataset.dirty='true';
+ $('#editor-status').textContent='Unsaved changes.';
+ savedEditorPosition='';
+}
+content.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.dataset.input)update(t.dataset.input,t.value);
+ if(t.form?.id==='agame-form'&&['offenseCustom','defenseCustom'].includes(t.name))previewFavorite(t.form,t.name.slice(0,-6));
+});
 function connection(){const connected=navigator.onLine;$('#connection').textContent=connected?'No-gi':'No-gi · Offline';}
 window.addEventListener('storage',e=>{
  if(e.key!==null&&e.key!==LEGACY_KEY&&!e.key.startsWith(ROUND_PREFIX))return;

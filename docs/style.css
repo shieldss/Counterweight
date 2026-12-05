@@ -32,3 +32,38 @@
 .height-fields .layout{gap:6px}
 .height-fields p{margin-top:5px}
 @media(max-width:490px){.height-fields{grid-column:1/-1}}
+
+/* My A-game editor: three steps, with stable offense and defense colors. */
+.agame-editor{padding:0;border-color:#657452}
+.editor-intro{padding:22px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(118deg,#343f30,#25312b 68%,#26352f);border-radius:16px 16px 0 0}
+.editor-intro h2{font-size:clamp(1.65rem,4vw,2.3rem);line-height:1.1;margin:4px 0 6px}
+.editor-progress{flex:0 1 148px;border:1px solid #596950;border-radius:11px;padding:8px 10px;background:#202a23;color:var(--muted);font-size:.76rem}
+.editor-progress b{color:var(--ink);font-size:1rem;white-space:nowrap}
+.editor-progress progress{width:100%;height:8px;accent-color:var(--lime);display:block;margin-top:6px}
+.editor-body{padding:18px 22px}
+.editor-block+.editor-block,.editor-finish{margin-top:20px;padding-top:17px;border-top:1px solid var(--line)}
+.editor-step{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.editor-step p{margin-top:2px}
+.step-number{display:inline-grid;place-items:center;min-width:33px;height:31px;border-radius:8px;background:#323d2d;color:var(--lime);font-weight:800;font-size:.75rem}
+.editor-position{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px}
+.editor-context{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px;padding:9px 11px;min-width:0;border-radius:9px;background:var(--raised);min-height:44px;overflow-wrap:anywhere}
+.editor-context span{font-size:.73rem;color:var(--lime);font-weight:750}
+.editor-move{min-width:0;padding:12px;border:1px solid var(--line);border-top:2px solid var(--move-color);border-radius:12px;background:var(--raised);--move-color:var(--lime);overflow-wrap:anywhere}
+.editor-move.defense{--move-color:var(--blue)}
+.editor-move-heading{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}
+.editor-move-heading h4{margin:0 0 2px;color:var(--move-color);font-size:1rem}
+.move-symbol{display:grid;place-items:center;min-width:28px;height:28px;border:1px solid var(--line);border-radius:8px;color:var(--move-color)}
+.move-symbol svg{width:18px;height:18px}
+.editor-preview{margin-top:9px;padding:8px 10px;background:var(--base);border-radius:8px;border-inline-start:2px solid var(--move-color)}
+.editor-preview .eyebrow{display:block;color:var(--move-color);letter-spacing:.08em;font-size:.64rem}
+.editor-preview b{font-size:.9rem}
+.editor-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.editor-references{margin-top:16px;border-top:1px solid var(--line)}
+@media(max-width:490px){
+ .agame-editor{padding:0}
+ .editor-intro{padding:16px;align-items:flex-start;flex-wrap:wrap;gap:11px}
+ .editor-progress{flex:1 1 130px;max-width:220px}
+ .editor-body{padding:15px}
+ .editor-position{grid-template-columns:1fr}
+ .editor-actions button{flex:1 1 100%}
+}
