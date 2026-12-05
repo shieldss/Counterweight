@@ -52,3 +52,5 @@ A standing Russian tie (two-on-one) is offensive control. A successful entry ope
 A completed timeline becomes a rehearsal recap. **Share recap** opens native file sharing where supported; **Save PNG** always exports a local image instead. The image contains the planned exchanges and finish, not matchup builds, weights, notes, or round logs. The recap and export work offline.
 
 The left-side rewind arrow on a completed exchange restarts at that exchange. The arrow on the current exchange goes back one step. Both preview the restart without changing the saved path until you select a new outcome.
+
+**Positions** uses the shared rehearsal timeline and offers named next moves ranked by whether their plausible successful landings lead to a submission position. You still select the observed outcome. Under **Settings → Submissions**, add your own named finishes and link each to a position. They appear next to the built-in finishes wherever that position is reached. Editing or removing a saved submission does not rename or erase old completed plans.

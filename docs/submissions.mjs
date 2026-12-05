@@ -1,3 +1,4 @@
+import {positionFor} from './positions.mjs';
 // No-gi sport outcome labels, not instructions or a competition legality guide.
 // Positional examples: https://submeta.io/@lachlangiles/courses/foundations-v-controls-submissions
 // Guard families: https://submeta.io/@lachlangiles/courses/foundations-vi-expanding-your-game
@@ -28,6 +29,31 @@ const byPosition={
  'front-top':['guillotine','darce'],
  'ashi-bottom':['straightAnkle'],
 };
-export function submissionOptions(from){
- return Object.hasOwn(byPosition,from)?byPosition[from].map(key=>({id:'submission:'+key,label:names[key]})):[];
+const customId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const cleanSubmissionName=value=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,80):'';
+const labelKey=value=>cleanSubmissionName(value).toLowerCase();
+const builtIns=from=>Object.hasOwn(byPosition,from)?byPosition[from].map(key=>({id:'submission:'+key,label:names[key]})):[];
+export function sanitizeCustomSubmissions(value){
+ if(!Array.isArray(value))return [];
+ const entries=[], ids=new Set(), keys=new Set();
+ for(const raw of value.slice(0,250)){
+  const id=raw?.id, position=raw?.position, label=cleanSubmissionName(raw?.label);
+  if(typeof id!=='string'||!customId.test(id)||ids.has(id)||!positionFor(position)||!label)continue;
+  const key=position+':'+labelKey(label);
+  if(keys.has(key)||builtIns(position).some(x=>labelKey(x.label)===labelKey(label)))continue;
+  entries.push({id,position,label});ids.add(id);keys.add(key);
+  if(entries.length===100)break;
+ }
+ return entries;
+}
+export function submissionOptions(from,custom=[]){
+ return [...custom.filter(x=>x.position===from).map(({id,label})=>({id:'custom-submission:'+id,label,custom:true})),...builtIns(from)];
+}
+export function archivedCustomFinish(step){
+ const id=step?.responseId, label=cleanSubmissionName(step?.label);
+ // These are saved name snapshots, so removing or renaming a library entry
+ // never invalidates a plan that already reached a finish.
+ return typeof id==='string'&&id.startsWith('custom-submission:')&&customId.test(id.slice(18))&&
+  positionFor(step.from)&&label&&step.intent==='offense'?
+  {id,label:'Opponent taps',to:step.from,terminal:true}:null;
 }
