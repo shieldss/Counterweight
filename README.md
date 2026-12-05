@@ -50,3 +50,5 @@ When the opponent’s build is known, **Rehearse first** can prioritize a move-s
 A standing Russian tie (two-on-one) is offensive control. A successful entry opens **Russian tie · Controlling** and offers follow-ups. Grip breaks that actually return both players to neutral still lead to **Standing · Neutral**. Older saved branches retain their recorded outcomes.
 
 A completed timeline becomes a rehearsal recap. **Share recap** opens native file sharing where supported; **Save PNG** always exports a local image instead. The image contains the planned exchanges and finish, not matchup builds, weights, notes, or round logs. The recap and export work offline.
+
+The left-side rewind arrow on a completed exchange restarts at that exchange. The arrow on the current exchange goes back one step. Both preview the restart without changing the saved path until you select a new outcome.

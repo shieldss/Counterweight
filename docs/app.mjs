@@ -81,10 +81,15 @@ function restartAt(index){
 }
 const avatar=(side,label)=>`<span class="player ${side}"><svg class="avatar" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 6.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM7 25a9 7 0 0 1 18 0v1H7Z"/></svg><span>${label}</span></span>`;
 const aGameBadge='<span class="a-game-badge"><span aria-hidden="true">★</span> A-game</span>';
+function rewindIcon(index,current=false){
+ const enabled=index>=0;
+ const label=current?(enabled?`Back one step to step ${index+1}`:'No previous step'):`Restart from step ${index+1}`;
+ return `<button type="button" class="step-rewind" data-rewind-step="${index}" aria-label="${label}" title="${label}"${enabled?'':' disabled'}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7-5 5 5 5M5 12h9a4 4 0 0 1 4 4v2"/></svg></button>`;
+}
 function exchange(step,index){
  const reaction=savedResponse(step), finish=reaction.terminal, won=finish||step.responseId?.startsWith('success');
  const favorite=step.aGame??isSavedAGameMove(step.from,step,state.aGame);
- return `<li class="timeline-turn archived-turn"><div class="turn-meta"><b>${index+1}</b> <span>${html(positionLabel(step.from))}</span></div>
+ return `<li class="timeline-turn archived-turn"><div class="turn-meta">${rewindIcon(index)}<b>${index+1}</b> <span>${html(positionLabel(step.from))}</span></div>
  <div class="lanes exchange-lanes"><div class="move-bubble mine"><span class="eyebrow">You · ${finish?'submission':step.intent}</span><b>${html(step.label)}</b>${favorite?aGameBadge:''}</div><div class="move-bubble ${won?'won':'theirs'}"><span class="eyebrow">${finish?'✓ Submission':won?'✓ Move worked':step.responseId?.startsWith('counter:')?'Opponent counter':'Outcome'}</span><b>${html(reaction.label)}</b></div></div>${finish?'':`<p class="turn-to small"><span aria-hidden="true">↓</span> ${reaction.to===step.from?'Stays at':'Next:'} <strong>${html(positionLabel(reaction.to))}</strong></p>`}</li>`;
 }
 function libraryMoves(id){
@@ -111,7 +116,7 @@ function completedTimeline(recap,steps){
  <div class="recap-body"><div class="recap-path-head"><h3>The path</h3><div class="recap-share">
  <button type="button" class="primary" data-action="share-recap">Share recap</button><button type="button" class="soft" data-action="save-recap">Save PNG</button></div></div>
  <ol class="recap-path" aria-label="Planned exchanges">${recap.exchanges.map((row,i)=>`<li class="recap-exchange ${row.terminal?'recap-final':''}">
- <p class="recap-position"><span aria-hidden="true">${String(i+1).padStart(2,'0')}</span><strong>${html(row.position)}</strong></p>
+ <div class="recap-position">${rewindIcon(i)}<span aria-hidden="true">${String(i+1).padStart(2,'0')}</span><strong>${html(row.position)}</strong></div>
  <div class="recap-lanes"><div><span class="eyebrow">Your move</span><b>${html(row.move)}</b>${row.aGame?aGameBadge:''}</div><div><span class="eyebrow">${html(row.outcome)}</span><b>${html(row.response)}</b></div></div>
  ${row.next?`<p class="recap-next"><span aria-hidden="true">↓</span> ${row.same?'Stays in':'Next'}: <strong>${html(row.next)}</strong></p>`:''}
  </li>`).join('')}</ol>
@@ -137,7 +142,7 @@ function timeline(w=null){
  ${rewinding?`<div class="restart-notice"><p role="status"><strong>Restarting at step ${rewinding.index+1}.</strong> Your original path stays saved until you choose a new outcome here.</p><button type="button" class="subtle" data-action="timeline-cancel-restart">Keep original path</button></div>`:''}
  <div class="timeline-track">
  ${steps.length?`<ol class="round-timeline" aria-label="Planned exchanges">${steps.map(exchange).join('')}</ol>`:''}
- <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta"><b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
+ <div class="timeline-turn current-turn"><div id="turn-heading" tabindex="-1" class="turn-meta">${rewindIcon(steps.length-1,true)}<b>${steps.length+1}</b><span><span class="eyebrow">CURRENT POSITION</span>${html(positionLabel(current))}</span></div>
  ${steps.length>=MAX_EXCHANGES?'<p class="muted small">This plan has 30 exchanges. Go back a step or clear the timeline.</p>':
  `<div class="lanes current-lanes"><div class="move-bubble mine"><h3>Your moves</h3><div class="turn-options">${options.map(move=>`<button type="button" class="turn-button" aria-pressed="${pending?.key===move.key}" data-plan-move="${move.key}"><small>${move.intent}</small>${html(move.label)}${move.favorite?aGameBadge:''}</button>`).join('')}</div>
  <details class="move-library"${pending?.key==='library'?' open':''}><summary>Browse position moves</summary><label class="input">Choose a move<select data-library-move><option value="">Choose…</option>${libraryMoves(current).map(({intent,group,moves})=>`<optgroup label="${html(intent[0].toUpperCase()+intent.slice(1)+' · '+group)}">${moves.map(label=>`<option value="${html(intent+':'+label)}"${selected(pending?.key==='library'&&pending.intent===intent&&pending.label===label)}>${html(label)}</option>`).join('')}</optgroup>`).join('')}</select></label>${pending?.key==='library'&&isSavedAGameMove(current,pending,state.aGame)?aGameBadge:''}</details>
@@ -443,6 +448,7 @@ document.addEventListener('click',e=>{
  }
  if(b.dataset.view){if(b.dataset.view==='flow'&&state.view!=='flow'){chosenNode=state.start;if(state.view==='matchup')flowStart=state.position;else if(state.view==='positions')flowStart=positionNode;}if(b.dataset.view==='positions'&&state.view!=='positions'){positionNode=state.position;positionTrail=[];}goto(b.dataset.view);return;}
  if(b.dataset.editPlan&&positionFor(b.dataset.editPlan)){editorPosition=b.dataset.editPlan;goto('settings',false);$('#editor-heading')?.focus();return;}
+ if(b.dataset.rewindStep!==undefined){restartAt(Number(b.dataset.rewindStep));return;}
  if(b.dataset.planFinish){
   const start=planStart(), steps=planSteps(), from=currentPosition(start,steps);
   const choice=submissionOptions(from).find(x=>x.id===b.dataset.planFinish);
