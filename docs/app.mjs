@@ -1,10 +1,30 @@
+import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
-const KEY='counterweight-v1';
 const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',view:'matchup',entries:[]};
 let state={...defaults}, readable=true;
-try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&typeof stored==='object')state={...defaults,...stored};} catch{readable=false;}
+try {
+ const legacy=readSetup(localStorage,LEGACY_KEY);
+ const setup=readSetup(localStorage,SETUP_KEY);
+ for(const key of Object.keys(defaults)){
+  if(key==='entries'||key==='view')continue;
+  if(Object.hasOwn(setup,key))state[key]=setup[key];
+  else if(Object.hasOwn(legacy,key))state[key]=legacy[key];
+ }
+ if(!localStorage.getItem(SETUP_KEY)){
+  const {entries,view,...initialSetup}=state;
+  writeSetup(localStorage,initialSetup);
+ }
+ state.view=legacy.view??state.view;
+ archiveLegacyRounds(localStorage,legacy);
+} catch { readable=false; }
+try { state.view=sessionStorage.getItem(VIEW_KEY)||state.view; } catch {}
+try {
+ const {entries,unreadable}=readRounds(localStorage);
+ state.entries=entries;
+ if(unreadable)readable=false;
+} catch { readable=false; }
 const $=(s)=>document.querySelector(s);
 const content=$('#content'), dialog=$('#round'), form=$('#logform');
 const html=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,12 +47,12 @@ function pickPosition(id){
  if(!positionFor(id))return;
  state.position=id;
  if(Object.hasOwn(starts,id))state.start=id;
- persist();
+ persist({position:state.position,start:state.start});
 }
 const positionPlan=(p)=>`<div class="layout plan-grid space"><article class="card plan-card"><span class="eyebrow">First objective</span><h3>${html(p.objective)}</h3></article><article class="card plan-card def"><span class="eyebrow">Watch for</span><h3>${html(p.risk)}</h3></article></div>`;
 function notice(msg){const n=$('#notice');n.textContent=msg;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,4200);}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch{notice('Could not save to this device. Check browser storage and try again.');return false;}}
-function goto(view,focus=true){if(!views.includes(view))return;state.view=view;persist();render();if(focus)content.querySelector('h2')?.focus({preventScroll:true});}
+function persist(patch){try{writeSetup(localStorage,patch);return true;}catch{notice('Could not save to this device. Check browser storage and try again.');return false;}}
+function goto(view,focus=true){if(!views.includes(view))return;state.view=view;try{sessionStorage.setItem(VIEW_KEY,view);}catch{}if(view==='journal')refreshRounds();render();if(focus)content.querySelector('h2')?.focus({preventScroll:true});}
 function buildOptions(id){return '<option value="">Not sure yet</option>'+builds.map(([key,label])=>`<option value="${key}"${selected(key===id)}>${label}</option>`).join('');}
 function options(obj,current){return Object.entries(obj).map(([id,v])=>`<option value="${id}"${selected(id===current)}>${html(Array.isArray(v)?v[0]:v)}</option>`).join('');}
 function field(label,name,items,hint=''){return `<label class="input">${label}<select data-pick="${name}">${items}</select>${hint?'<span>'+hint+'</span>':''}</label>`;}
@@ -113,9 +133,19 @@ function openPositionLog(id){
  $('#logfields').innerHTML=`<p class="muted">${html(positionLabel(id))}</p><fieldset><legend>How did the drill go?</legend>${Object.entries(positionOutcomes).map(([key,label])=>radio('positionResult',key,label,'')).join('')}</fieldset>`;
  dialog.showModal();
 }
+function refreshRounds(){
+ try{
+  const {entries,unreadable}=readRounds(localStorage);
+  state.entries=entries;
+  if(unreadable)notice('Some saved data could not be read. Keep any existing backup.');
+  return true;
+ }catch{notice('Could not read the round log on this device.');return false;}
+}
 function saveRound(entry,err){
- state.entries.push({id:crypto.randomUUID(),at:new Date().toISOString(),version,my:state.my,them:state.them,weight:state.weight,start:state.start,...entry});
- if(!persist()){state.entries.pop();err.textContent='The round could not be saved.';return;}
+ try {
+  appendRounds(localStorage,[{id:crypto.randomUUID(),at:new Date().toISOString(),version,my:state.my,them:state.them,weight:state.weight,start:state.start,...entry}]);
+ } catch {err.textContent='The round could not be saved.';return;}
+ refreshRounds();
  dialog.close();
  if(state.view==='journal'){render();content.querySelector('h2')?.focus();}
  notice('Round saved on this device.');
@@ -133,7 +163,7 @@ form.addEventListener('submit',e=>{e.preventDefault();const d=new FormData(form)
 });
 $('#logclose').onclick=()=>dialog.close();
 dialog.addEventListener('close',()=>focusReturn?.focus());
-function update(key,value){state[key]=value;persist();}
+function update(key,value){state[key]=value;persist({[key]:value});}
 function refreshFocus(selector){render();content.querySelector(selector)?.focus({preventScroll:true});}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -144,12 +174,12 @@ document.addEventListener('click',e=>{
  if(b.dataset.cue){const k=b.dataset.cue;update('selected',state.selected.includes(k)?state.selected.filter(x=>x!==k):[...state.selected,k]);refreshFocus('[data-cue="'+k+'"]');return;}
  switch(b.dataset.action){
  case 'position-back':{const previous=positionTrail.pop();if(previous){positionNode=previous;render();$('#position-title')?.focus();}break;}
- case 'swap':{[state.my,state.them]=[state.them,state.my];[state.myWeight,state.theirWeight]=[state.theirWeight,state.myWeight];state.weight=reverseWeight[state.weight]??'unknown';state.selected=[];state.opponentStyle='';persist();refreshFocus('[data-action=swap]');notice('Sides swapped; choose cues for the new opponent.');break;}
+ case 'swap':{[state.my,state.them]=[state.them,state.my];[state.myWeight,state.theirWeight]=[state.theirWeight,state.myWeight];state.weight=reverseWeight[state.weight]??'unknown';state.selected=[];state.opponentStyle='';const {my,them,myWeight,theirWeight,weight,selected,opponentStyle}=state;persist({my,them,myWeight,theirWeight,weight,selected,opponentStyle});refreshFocus('[data-action=swap]');notice('Sides swapped; choose cues for the new opponent.');break;}
  case 'no-cues': update('selected',[]);refreshFocus('[data-action=no-cues]');break;
  case 'apply-weight':{const a=Number(state.myWeight),b=Number(state.theirWeight);if(a<1||a>999||b<1||b>999){notice('Enter both weights from 1 to 999 lb.');return;}update('weight',Math.abs(a-b)<=5?'same':a>b?'heavier':'lighter');refreshFocus('[data-pick=weight]');notice('Applied relative weight. Within 5 lb counts as about the same.');break;}
  case 'log':openLog();break;
  case 'update-app':void updateApp();break;
- case 'export':{const url=URL.createObjectURL(new Blob([JSON.stringify({format:'counterweight',version,...state},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='counterweight-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}
+ case 'export':{if(!refreshRounds())break;const url=URL.createObjectURL(new Blob([JSON.stringify({format:'counterweight',version,...state},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='counterweight-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}
  case 'import':$('#importfile').click();break;
  }
 });
@@ -162,15 +192,16 @@ content.addEventListener('change',async e=>{
   try{
    if(f.size>5*1024*1024)throw Error();
    const data=JSON.parse(await f.text());if(data?.format!=='counterweight'||!Array.isArray(data.entries))throw Error();
-   const before=state;const next={...state,entries:[...state.entries]};const known=new Set(state.entries.map(x=>x.id));
+   if(!refreshRounds())return;
+   const next={}, imported=[];const known=new Set(state.entries.map(x=>x.id));
    for(const x of data.entries){
     if(!x||typeof x.id!=='string'||x.id.length>120||known.has(x.id)||!Number.isFinite(Date.parse(x.at)))continue;
     if(positionFor(x.position)&&Object.hasOwn(positionOutcomes,x.positionResult)){
-     next.entries.push({id:x.id,at:x.at,position:x.position,positionResult:x.positionResult,my:ids.includes(x.my)?x.my:'',them:ids.includes(x.them)?x.them:'',weight:Object.hasOwn(weights,x.weight)?x.weight:'unknown',version:typeof x.version==='string'?x.version.slice(0,20):'unknown'});known.add(x.id);continue;
+     imported.push({id:x.id,at:x.at,position:x.position,positionResult:x.positionResult,my:ids.includes(x.my)?x.my:'',them:ids.includes(x.them)?x.them:'',weight:Object.hasOwn(weights,x.weight)?x.weight:'unknown',version:typeof x.version==='string'?x.version.slice(0,20):'unknown'});known.add(x.id);continue;
     }
     if(!Object.hasOwn(cues,x.cue)||!Object.hasOwn(statuses,x.status))continue;
     const c=cues[x.cue];if(x.status==='tried'&&(!c.responses.includes(x.response)||!c.outcomes.includes(x.outcome)))continue;
-    next.entries.push({id:x.id,at:x.at,cue:x.cue,status:x.status,response:x.status==='tried'?x.response:'',outcome:x.status==='tried'?x.outcome:'',my:ids.includes(x.my)?x.my:'',them:ids.includes(x.them)?x.them:'',weight:Object.hasOwn(weights,x.weight)?x.weight:'unknown',start:Object.hasOwn(starts,x.start)?x.start:'seated',version:typeof x.version==='string'?x.version.slice(0,20):'unknown'});known.add(x.id);
+    imported.push({id:x.id,at:x.at,cue:x.cue,status:x.status,response:x.status==='tried'?x.response:'',outcome:x.status==='tried'?x.outcome:'',my:ids.includes(x.my)?x.my:'',them:ids.includes(x.them)?x.them:'',weight:Object.hasOwn(weights,x.weight)?x.weight:'unknown',start:Object.hasOwn(starts,x.start)?x.start:'seated',version:typeof x.version==='string'?x.version.slice(0,20):'unknown'});known.add(x.id);
    }
    for(const k of ['height','myWeight','theirWeight','opponentStyle','attributes','moves'])if(typeof data[k]==='string')next[k]=data[k].slice(0,500);
    for(const k of ['my','them'])if(data[k]===''||ids.includes(data[k]))next[k]=data[k];
@@ -179,12 +210,26 @@ content.addEventListener('change',async e=>{
    if(positionFor(data.position))next.position=data.position;else if(Object.hasOwn(starts,data.start))next.position=data.start;
    if(Array.isArray(data.selected))next.selected=[...new Set(data.selected.filter(k=>typeof k==='string'&&Object.hasOwn(cues,k)))];
    if(typeof data.useMyGame==='boolean')next.useMyGame=data.useMyGame;
-   state=next;if(!persist()){state=before;return;}positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
+   try {appendRounds(localStorage,imported);}catch{notice('Not enough browser storage to import these rounds. Existing data is unchanged.');return;}
+   if(!persist(next)){
+    refreshRounds();
+    if(imported.length)notice('Rounds imported, but the saved setup could not be restored.');
+    return;
+   }
+   Object.assign(state,next);refreshRounds();positionNode=state.position;positionTrail=[];render();notice('Backup imported. Duplicate rounds were skipped.');
   }catch{notice('That file is not a valid Counterweight backup.');}finally{t.value='';}
  }
 });
 content.addEventListener('input',e=>{const t=e.target;if(t.dataset.input)update(t.dataset.input,t.value);});
 function connection(){const connected=navigator.onLine;$('#connection').textContent=connected?'No-gi':'No-gi · Offline';}
+window.addEventListener('storage',e=>{
+ if(e.key!==null&&e.key!==LEGACY_KEY&&!e.key.startsWith(ROUND_PREFIX))return;
+ if(e.key===LEGACY_KEY&&e.newValue){
+  try{archiveLegacyRounds(localStorage,JSON.parse(e.newValue));}catch{notice('A round from an older window could not be archived.');}
+ }
+ refreshRounds();
+ if(state.view==='journal'&&!dialog.open)render();
+});
 window.addEventListener('offline',connection);window.addEventListener('online',connection);
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#install').hidden=false;});
 window.addEventListener('appinstalled',()=>{$('#install').hidden=true;$('#installhelp').hidden=true;});
