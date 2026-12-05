@@ -1,10 +1,11 @@
+import {heightFeet,heightInches,heightParts,heightText} from './height.mjs';
 import {positionCatalog,catalogSources,catalogChoiceCount} from './position-catalog.mjs';
 import {intentions,MAX_EXCHANGES,cleanMove,positionMoves,sanitizeFavorites,moveOptions,reactionOptions,currentPosition,sanitizeTimelines} from './planner.mjs';
 import {LEGACY_KEY,SETUP_KEY,VIEW_KEY,ROUND_PREFIX,readSetup,writeSetup,readRounds,appendRounds,archiveLegacyRounds} from './storage.mjs';
 import {checkForAppUpdate} from './updates.mjs';
 import {builds, weights, starts, cues, match, reverseWeight, statuses, game, sources, summarize, version} from './data.mjs';
 import {positionGroups, positions, positionFor, positionLabel, positionOutcomes, positionSources} from './positions.mjs';
-const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},view:'matchup',entries:[]};
+const defaults={my:'balanced-light',them:'',weight:'unknown',start:'seated',selected:[],myWeight:'',theirWeight:'',height:'',attributes:'',opponentStyle:'',moves:'',useMyGame:true,position:'',aGame:{},timelines:{},view:'matchup',entries:[]};
 let state={...defaults}, readable=true;
 try {
  const legacy=readSetup(localStorage,LEGACY_KEY);
@@ -176,9 +177,14 @@ async function updateApp(){
   if(current)current.disabled=false;
  }
 }
+function heightFields(){
+ const {feet,inches}=heightParts(state.height);
+ const pick=(part,values,current,suffix)=>`<label class="input">${part==='feet'?'Feet':'Inches'}<select data-height-part="${part}" aria-describedby="height-save"><option value="">Not set</option>${values.map(v=>`<option value="${v}"${selected(v===current)}>${v} ${suffix}</option>`).join('')}</select></label>`;
+ return `<fieldset class="height-fields"><legend>Height</legend><div class="layout">${pick('feet',heightFeet,feet,'ft')}${pick('inches',heightInches,inches,'in')}</div><p class="small muted" id="height-save" role="status">Saves automatically.</p></fieldset>`;
+}
 function settings(){
  return `<section class="card"><span class="eyebrow">Counterweight</span><h2 tabindex="-1">Settings</h2><p class="muted space">App version <strong id="app-version">${html(version)}</strong></p><div class="actions"><button class="soft" type="button" data-action="update-app"${checkingUpdate?' disabled':''}>Check for updates</button></div><p id="update-status" class="muted small" role="status" aria-live="polite">${html(updateStatus)}</p></section>
- <section class="card"><h2>My Game</h2><p class="muted space">Personalize your card. Details are stored only in this browser.</p><div class="layout space"><label class="input">Height<input data-input="height" maxlength="28" placeholder="e.g., 5 ft 7 in" value="${html(state.height)}"></label><label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>The first move is surfaced as a reminder on your default Mat Card.</span></label><label class="label-inline space"><input id="useMyGame" type="checkbox"${checked(state.useMyGame)}> Use the seated / lockdown example game on my default card</label></section>
+ <section class="card"><h2>My Game</h2><p class="muted space">Personalize your card. Details are stored only in this browser.</p><div class="layout space">${heightFields()}<label class="input">Weight (lb)<input data-input="myWeight" type="number" min="1" max="999" step=".1" value="${html(state.myWeight)}"></label></div><label class="input space">Physical attributes and strengths<textarea data-input="attributes" maxlength="300" rows="2" placeholder="e.g., strong hand fighting and head position">${html(state.attributes)}</textarea></label><label class="input space">Favorite moves<textarea data-input="moves" maxlength="500" rows="2" placeholder="e.g., weave pass, scarf hold, half butterfly">${html(state.moves)}</textarea><span>The first move is surfaced as a reminder on your default Mat Card.</span></label><label class="label-inline space"><input id="useMyGame" type="checkbox"${checked(state.useMyGame)}> Use the seated / lockdown example game on my default card</label></section>
  ${aGameEditor()}
  <section class="card"><h3>Keep a backup</h3><p class="muted space">Export the matchup, your profile, and rounds before clearing browser data. Import appends rounds and restores your saved setup.</p><div class="actions"><button class="soft" data-action="export">Export JSON</button><button class="soft" data-action="import">Import JSON</button><input type="file" id="importfile" accept=".json,application/json" hidden></div></section>
  <details class="card"><summary>Sources and scope</summary><p class="muted">The 36 no-gi plans are practical starting hypotheses synthesized from these coaches’ instructionals. The sources do not establish a winning plan by body type.</p><ul class="detail-list">${sources.map(([coach,name,desc,url])=>`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${coach}: ${name}</a><br><span class="muted small">${desc}</span></li>`).join('')}</ul></details>`;
@@ -261,6 +267,25 @@ document.addEventListener('click',e=>{
 });
 content.addEventListener('change',async e=>{
  const t=e.target, k=t.dataset.pick;
+ if(t.dataset.heightPart){
+  const old=heightParts(state.height), part=t.dataset.heightPart;
+  if(part!=='feet'&&part!=='inches')return;
+  let stored=old;
+  try{
+   const setup=readSetup(localStorage,SETUP_KEY);
+   if(Object.hasOwn(setup,'height'))stored=heightParts(setup.height);
+  }catch{}
+  const parts={...stored,[part]:t.value}, value=heightText(parts);
+  if(persist({height:value})){
+   state.height=value;
+   for(const part of ['feet','inches'])content.querySelector('[data-height-part="'+part+'"]').value=parts[part];
+   $('#height-save').textContent='Height saved.';
+  }else{
+   t.value=old[part];
+   $('#height-save').textContent='Height could not be saved.';
+  }
+  return;
+ }
  if(t.matches('[data-favorite-select]')){
   const input=t.form.elements[t.name+'Custom'],custom=t.value==='__custom';
   input.closest('label').hidden=!custom;input.disabled=!custom;input.required=custom;
