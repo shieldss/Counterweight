@@ -1,7 +1,7 @@
-const CACHE='counterweight-shell-v1.24.1';
+const CACHE='counterweight-shell-v1.25.0';
 const scope=new URL(self.registration.scope);
 const root=new URL('./',scope);
-const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./storage.mjs','./planner.mjs','./move-library.mjs','./position-catalog.mjs','./height.mjs','./counters.mjs','./success-transitions.mjs','./submissions.mjs','./submission-videos.mjs','./build-counters.mjs','./appearance.mjs','./russian-tie.mjs','./recap.mjs','./leg-flows.mjs','./recap-art.webp','./position-recommendations.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
+const shell=['./','./index.html','./style.css','./app.mjs','./data.mjs','./positions.mjs','./updates.mjs','./storage.mjs','./planner.mjs','./strategies.mjs','./move-library.mjs','./position-catalog.mjs','./height.mjs','./counters.mjs','./success-transitions.mjs','./submissions.mjs','./submission-videos.mjs','./build-counters.mjs','./appearance.mjs','./russian-tie.mjs','./recap.mjs','./leg-flows.mjs','./recap-art.webp','./position-recommendations.mjs','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./maskable-512.png'];
 const assets=new Set(shell.map(file=>new URL(file,scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(shell.map(url=>new Request(new URL(url,scope),{cache:'reload'})));})));
 self.addEventListener('message',event=>{

@@ -64,3 +64,9 @@ The left-side rewind arrow on a completed exchange restarts at that exchange. Th
 Recap images are fixed **1080 × 1350 (4:5 portrait)** for feed posts. Long timelines split into ordered slides with a continuous numbered path. Use the slide arrows to preview or save each PNG; native file sharing can send the whole set together.
 
 In **Settings → Submissions → A-game submissions**, choose a position and star built-in or custom finishes. They appear first in that position and are labeled **A-game**. A saved exchange retains the designation in its recap, even if you unstar the submission later.
+
+## Strategies
+
+Open **Strategies** to see reach, frame, and relative-weight considerations from the saved matchup. Pick any position and perspective to see an offensive goal, a defensive priority, matchup cues, and a short positional drill. The selection is separate from the Matchup timeline, and general position guidance is available before any matchup is saved. Build-based cues are ideas to test, not claims about what someone will do.
+
+**Copy prompt** puts the selected position, saved builds, relative weight, any opponent notes, and two starting objectives on the clipboard for a deeper ChatGPT conversation with linked coaching or competition examples. The feature does not send anything or modify the matchup. The prompt and Strategies tab work offline.

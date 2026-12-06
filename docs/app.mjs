@@ -1,3 +1,4 @@
+import {strategyPlan,strategyPrompt} from './strategies.mjs';
 import {moveName,builtInMoves,sanitizeMoveLibrary,movesForPosition,presentMove,sanitizeFollowUps,MAX_FOLLOW_UPS,followUpOptions,setBuiltInVisibility} from './move-library.mjs';
 import {normalizeMove} from './counters.mjs';
 import {correctMoveIntent} from './russian-tie.mjs';
@@ -42,7 +43,7 @@ const html=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const checked=(test)=>test?' checked':'';
 const selected=(test)=>test?' selected':'';
 const ids=builds.map(b=>b[0]);
-const views=['matchup','flow','journal','settings'];
+const views=['matchup','strategies','flow','journal','settings'];
 if(!Array.isArray(state.entries))state.entries=[];
 if(!Array.isArray(state.selected))state.selected=[];
 state.selected=state.selected.filter(k=>Object.hasOwn(cues,k));
@@ -312,6 +313,51 @@ function matchup(){
   </form>`:''}</div></section>`;
  if(matchupEditing)return setup;
  return `${setup}${positionControls(w)}${timeline(w)}`;
+}
+let strategyPosition='';
+const strategySetup=()=>({
+ position:strategyPosition||state.position,
+ my:matchupApplied?state.my:'',them:matchupApplied?state.them:'',
+ weight:matchupApplied?state.weight:'unknown',opponentStyle:matchupApplied?state.opponentStyle:'',
+});
+function strategies(){
+ const plan=strategyPlan(strategySetup());
+ const play=(label,detail,extra='')=>`<article class="card plan-card ${extra}"><h3>${label}</h3><p class="space">${html(detail.goal)}</p><p class="small muted"><b>Matchup cue:</b> ${html(detail.cue)}</p></article>`;
+ return `<section class="card strategy-intro" aria-labelledby="strategy-title">
+ <span class="eyebrow">No-gi · Matchup guide</span><h2 id="strategy-title" tabindex="-1">Strategies</h2>
+ <p class="muted space">A quick game plan for this matchup. Use the cues you actually see, not the build alone.</p>
+ ${matchupApplied?`<div class="strategy-context space" aria-label="Saved matchup"><div>${avatar('mine','You')} <strong>${html(plan.you)}</strong></div><div>${avatar('theirs','Opponent')} <strong>${html(plan.opponent)}</strong></div><p class="small muted">Relative weight: ${html(plan.weight)}</p></div>`:'<p class="strategy-no-match space">No matchup saved yet. You can still explore any position below.</p>'}
+ <button type="button" class="soft space" data-action="strategy-edit-matchup">${matchupApplied?'Edit matchup':'Set the matchup'}</button>
+ </section>
+ <section class="card strategy-overview" aria-labelledby="strategy-overview-title">
+ <h3 id="strategy-overview-title">Game plan at a glance</h3>
+ <ul class="strategy-principles">${plan.principles.map(([title,body])=>`<li><strong>${html(title)}</strong><p class="small muted">${html(body)}</p></li>`).join('')}</ul>
+ </section>
+ <section class="card strategy-position" aria-labelledby="strategy-position-title">
+ <h3 id="strategy-position-title">Plan a position</h3>
+ <div class="space">${field('Position and perspective','strategyPosition',positionOptions(plan.position))}</div>
+ <div id="strategy-guidance" class="layout plan-grid space">${play('Offense',plan.offense)}${play('Defense',plan.defense,'def')}</div>
+ <p class="space"><b>What to watch for:</b> ${html(plan.frameCue)}</p>
+ <p><b>Weight adjustment:</b> ${html(plan.adjustment)}</p>
+ <p><b>Try it in a round:</b> ${html(plan.drill)}</p>
+ <div class="strategy-copy space"><button class="soft" type="button" data-action="copy-strategy-prompt" aria-describedby="strategy-copy-hint">Copy prompt</button><span id="strategy-copy-hint" class="small muted">Paste into ChatGPT for a deeper discussion. Includes the matchup, position, and any saved opponent notes.</span></div>
+ <p id="strategy-copy-status" class="small muted" role="status"></p>
+ <label id="strategy-prompt-fallback" class="input space" hidden>Prompt to copy manually<textarea readonly rows="7"></textarea></label>
+ </section>`;
+}
+async function copyStrategyPrompt(){
+ const prompt=strategyPrompt(strategySetup());
+ const status=$('#strategy-copy-status'),fallback=$('#strategy-prompt-fallback');
+ if(!prompt||!status||!fallback)return;
+ try{
+  await navigator.clipboard.writeText(prompt);
+  status.textContent='Prompt copied. Paste it into ChatGPT.';fallback.hidden=true;
+ }catch{
+  fallback.hidden=false;
+  const textarea=fallback.querySelector('textarea');
+  textarea.value=prompt;textarea.focus();textarea.select();
+  status.textContent='Clipboard unavailable. Copy the selected text manually.';
+ }
 }
 function positionControls(w){
  const current=currentPosition(state.position,planSteps()), p=positionFor(current), m=match(state.my,state.them);
@@ -695,7 +741,7 @@ function openSettingsSection(section,returnFocus=''){
  target?.focus({preventScroll:!returnFocus});
 }
 const preservedDetails=['matchup-details','position-drills','related-positions','position-matchup-notes','position-references'];
-function render(){const openDetails=preservedDetails.filter(id=>$('#'+id)?.open);$('.hero').classList.toggle('hero-sr-only',state.view==='matchup'||state.view==='settings');document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,flow,journal,settings}[state.view])();for(const id of openDetails){const detail=$('#'+id);if(detail)detail.open=true;}}
+function render(){const openDetails=preservedDetails.filter(id=>$('#'+id)?.open);$('.hero').classList.toggle('hero-sr-only',['matchup','strategies','settings'].includes(state.view));document.querySelectorAll('.tabs [data-view], .settings-gear').forEach(b=>{if(b.dataset.view===state.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});content.innerHTML=({matchup,strategies,flow,journal,settings}[state.view])();for(const id of openDetails){const detail=$('#'+id);if(detail)detail.open=true;}}
 function radio(name,value,label,chosen){return `<label class="option"><input type="radio" name="${name}" value="${html(value)}"${checked(chosen===value)}>${html(label)}</label>`;}
 function renderLog(k,status='',response='',outcome=''){
  const c=cues[k];
@@ -897,6 +943,11 @@ document.addEventListener('click',e=>{
  switch(b.dataset.action){
  case 'add-move-follow-up':toggleFollowUp(b,true);break;
  case 'remove-move-follow-up':toggleFollowUp(b,false);break;
+ case 'strategy-edit-matchup':
+  state.view='matchup';matchupEditing=true;matchupDraft??=matchupInputs();render();
+  ($('#matchup-toggle')??$('#matchup-setup-title'))?.focus();
+  break;
+ case 'copy-strategy-prompt':void copyStrategyPrompt();break;
  case 'cancel-matchup':closeMatchupEditor();break;
  case 'confirm-landing':{const to=$('[data-success-landing]')?.value;if(positionFor(to))commitReaction('success-manual:'+to);break;}
  case 'settings-back':openSettingsSection('',settingsSection);break;
@@ -1024,6 +1075,10 @@ content.addEventListener('change',async e=>{
   if(!positionFor(t.value))return;
   if(k==='editorPosition'){editorPosition=t.value;savedEditorPosition='';}else {flowStart=t.value;draft=null;restart=null;}
   refreshFocus('[data-pick="'+k+'"]');return;
+ }
+ if(k==='strategyPosition'){
+  if(positionFor(t.value)){strategyPosition=t.value;refreshFocus('[data-pick="strategyPosition"]');}
+  return;
  }
  if(k==='matchupPosition'){
   if(!changeStartingPosition(t.value))t.value=state.position;
