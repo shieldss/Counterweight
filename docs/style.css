@@ -480,3 +480,26 @@ main:has(.hero-sr-only) .tabs{margin-top:14px}
 #position-drills:not([open])>summary{padding-bottom:0;min-height:35px}
 #position-drills details{border-top:1px solid var(--line)}
 #position-drills .plan-grid .card{margin-bottom:0}
+
+/* Strategies is separate from the timeline; only the guide's position changes. */
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs button{min-width:0;padding-inline:3px}
+.strategy-intro{background:linear-gradient(135deg,var(--accent-surface),var(--panel) 72%)}
+.strategy-intro h2{margin-top:3px}
+.strategy-context,.strategy-principles{display:grid;gap:8px}
+.strategy-context{grid-template-columns:repeat(2,minmax(0,1fr))}
+.strategy-context>div,.strategy-principles>li{min-width:0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--base)}
+.strategy-context strong{display:block;margin-top:5px;font-size:.9rem;overflow-wrap:anywhere}
+.strategy-context .avatar{width:25px;height:25px}
+.strategy-context .theirs.player{flex-direction:row}
+.strategy-context>p{grid-column:1/-1}
+.strategy-principles{list-style:none;margin:10px 0 0;padding:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.strategy-principles p{margin-top:4px}
+#strategy-guidance .card{margin:0;background:var(--base)}
+#strategy-guidance h3{color:var(--lime)}
+#strategy-guidance .def h3{color:var(--blue)}
+.strategy-copy{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.strategy-copy button{flex:none;min-height:44px}
+#strategy-copy-status:not(:empty){margin-top:6px}
+@media(max-width:540px){.strategy-principles{grid-template-columns:1fr}}
+@media(max-width:370px){.tabs button{font-size:.74rem}}
